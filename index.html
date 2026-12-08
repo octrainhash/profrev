@@ -1181,6 +1181,17 @@ var SB={mods:{},subj:allSubj(),types:{},only:"all",count:25,order:"shuffle",topi
 function sbCards(){ var ms=Object.keys(SB.mods), ts=Object.keys(SB.types);
   return CARDS.filter(function(c){ if(ms.length && !SB.mods[c.mod]) return false; if(!SB.subj[c.subj]) return false; if(ts.length && !SB.types[c.type]) return false; if(SB.topic && c.topic!==SB.topic) return false; if(Object.keys(SB.topics).length && !SB.topics[c.topic]) return false; if(SB.q && !kwHit(c.topic+" "+c.q+" "+c.a,SB.q)) return false;
     if(SB.only==="due" && !isDue(c.id)) return false; if(SB.only==="unknown" && isKnown(c.id)) return false; if(SB.only==="new" && SRS[c.id]) return false; if(SB.only==="saved" && !BM[c.id]) return false; return true; }); }
+
+function myMadeSection(kind){ /* kind: notes | cards | all */
+  var h="", cards=MYCARDS.filter(function(c){ return c.ai&&c.type!=="Viva"&&isMine(c); }), viva=MYCARDS.filter(function(c){ return c.ai&&c.type==="Viva"&&isMine(c); }), notes=NOTESDATA.filter(function(n){ return n.ai&&isMine(n); }).sort(function(a,b){ return (b.t||0)-(a.t||0); });
+  function grp(list){ var g={}; list.forEach(function(c){ var k=c.mod+"|"+c.subj+"|"+c.topic; (g[k]=g[k]||{c:c,ids:[]}).ids.push(c.id); }); return Object.keys(g).map(function(k){ return g[k]; }); }
+  function cardRows(list,label){ if(!list.length) return ""; return '<div class="row"><b>'+label+' ('+list.length+')</b><span class="spacer"></span><button class="btn sm" data-act="my-study" data-ids="'+list.map(function(c){ return c.id; }).join(",")+'" data-n="'+label+'">Study all</button></div>'+grp(list).map(function(g){ var mm=MOD[g.c.mod]; return '<div class="row" style="padding-left:8px"><span>'+esc(g.c.topic||"General")+' <small class="hint">'+(mm?esc(mm.name):'')+' · '+g.ids.length+'</small></span><span class="spacer"></span><button class="btn sm ghost" data-act="my-study" data-ids="'+g.ids.join(",")+'" data-n="'+esc(label+": "+(g.c.topic||""))+'">Study</button></div>'; }).join(""); }
+  if(kind!=="cards") h+=notes.length?'<div><b>📒 My notes ('+notes.length+')</b>'+notes.map(function(n){ var mm=MOD[n.mod]; return '<button type="button" class="nrow" data-go="note-'+n.id+'"><span class="nt"><b>'+esc(n.title)+'</b><small>'+(mm?esc(mm.name):'')+(SUBJ[n.subj]?' · '+esc(SUBJ[n.subj].name):'')+'</small></span></button>'; }).join("")+'</div>':(kind==="notes"?'<p class="hint" style="margin:0">Notes you make in <a href="#studio">Rev Studio</a> appear here so you can find them again.</p>':'');
+  if(kind!=="notes"){ h+=cardRows(cards,"🃏 My flashcards")+cardRows(viva,"🎤 My viva questions"); if(kind==="cards"&&!cards.length&&!viva.length) h+='<p class="hint" style="margin:0">Flashcards and viva questions you make in <a href="#studio">Rev Studio</a> appear here.</p>'; }
+  if(kind==="all"){ var nb=0; Object.keys(BANK).forEach(function(k){ BANK[k].forEach(function(q){ if(isMine(q)) nb++; }); }); h+='<div class="row"><b>✅ My BCQs ('+nb+')</b><span class="spacer"></span><button class="btn sm" data-go="bank">Open in BCQ bank</button></div>'; }
+  if(!h) return "";
+  return '<section class="glass" id="mymade" style="padding:18px;display:grid;gap:8px"><h3>✨ Made with Rev Studio</h3>'+h+'</section>';
+}
 function viewStudyBuilder(){
   setCrumbs([["Home","home"],["Study session"]]);
   var list=sbCards(), ms=Object.keys(SB.mods);
@@ -1194,6 +1205,7 @@ function viewStudyBuilder(){
   h+='<section class="glass" style="padding:20px;display:grid;gap:12px"><h2>✨ Have Rev make new flashcards on anything</h2><p class="hint" style="margin:0">Type any topic, however narrow. Rev writes full answers, saves them into the right module (marked ✨ Mine) and opens them for you. Card types and module/subject choices above are used.</p>'+
     '<div class="row"><input class="input" id="sa-topic" value="'+esc(SB.aiTopic||"")+'" placeholder="e.g. drugs causing gingival hyperplasia · Rickettsia lab diagnosis · MI morphology by time" style="flex:1;min-width:220px"></div>'+
     '<div class="row"><span class="hint">How many</span><input type="number" min="1" max="40" class="input" id="sa-n" value="'+(SB.aiN||10)+'" style="width:80px">'+(FILES.length?'<select id="sa-file"><option value="">Not from a file</option>'+FILES.map(function(f){ return '<option value="'+f.id+'"'+(SB.aiFile===f.id?" selected":"")+'>From: '+esc(f.name)+'</option>'; }).join("")+'</select>':'')+'<span class="spacer"></span><button type="button" class="btn" data-act="sa-go"'+(AI.mode==="none"?" disabled":"")+'>✨ Make flashcards</button></div>'+(MYCARDS.length?'<div class="row"><span class="hint">You have <b>'+MYCARDS.length+'</b> cards of your own.</span><button type="button" class="btn sm ghost" data-act="study-mine">Study my cards</button></div>':'')+'</section>';
+  h+=myMadeSection("cards");
   app.innerHTML=h;
   hookTopicFilter(); hookCounts(); var san=$("#sa-n"); if(san) san.addEventListener("change",function(){ SB.aiN=Math.max(1,Math.min(40,parseInt(san.value,10)||10)); }); var saf=$("#sa-file"); if(saf) saf.addEventListener("change",function(){ SB.aiFile=saf.value; }); var sat=$("#sa-topic"); if(sat) sat.addEventListener("input",function(){ SB.aiTopic=sat.value; }); var sq=$("#sb-q"); if(sq) sq.addEventListener("change",function(){ SB.q=sq.value.trim(); render(); });
 }
@@ -1432,6 +1444,9 @@ function act(a, el){
     case "bank-count": BK.count=+d.n; render(); return;
     case "bank-mode": BK.mode=d.v; render(); return;
     case "bank-practice": { var pool=d.k?(BANK[d.k]||[]).slice():bankAll(); if(BK.diff!=="Mixed") pool=pool.filter(function(q){ return q.difficulty===BK.diff; }); var it=shuffle(pool).slice(0,BK.count).map(bankItem); var nm2=d.k==="custom"?"My custom topics":d.k?MOD[d.k.split("-")[0]].name+" "+SUBJ[d.k.split("-")[1]].short:"All modules"; startQuiz(it,nm2+" · BCQ bank"+(BK.diff!=="Mixed"?" · "+BK.diff:""),BK.mode); return; }
+    case "bank-mine": { var mine=[]; Object.keys(BANK).forEach(function(k){ if(d.k&&k!==d.k) return; BANK[k].forEach(function(q){ if(isMine(q)&&(!d.t||(q.topic||"General")===d.t)) mine.push(q); }); }); if(!mine.length){ toast("No BCQs here yet."); return; } startQuiz(mine.map(bankItem),"My BCQs"+(d.t?" · "+d.t:""),BK.mode||"practice"); return; }
+    case "goto-mybcqs": { var el=document.getElementById("mybcqs"); if(el) el.scrollIntoView({behavior:"smooth"}); return; }
+    case "my-study": { var ids=String(d.ids||"").split(",").filter(function(x){ return x; }); startStudy(ids,d.n||"My cards"); return; }
     case "bank-wrong": { var w=bankAll().filter(function(q){ return BW[q.id]; }); startQuiz(shuffle(w).slice(0,50).map(bankItem),"BCQ bank · my mistakes","practice"); return; }
     case "bank-clear": if(!el.dataset.sure){ el.dataset.sure="1"; el.textContent="Tap again to delete "+(d.k?"this section's":"ALL")+" bank questions"; setTimeout(function(){ if(el.isConnected){ delete el.dataset.sure; el.textContent=d.k?"Clear":"Clear whole bank"; } },4000); return; } if(d.k) BANK[d.k]=(BANK[d.k]||[]).filter(function(q){ return q.pb; }); else Object.keys(BANK).forEach(function(k){ BANK[k]=BANK[k].filter(function(q){ return q.pb; }); }); saveBank(); render(); return;
     case "set-mode": S.mode=d.v; applyTheme(); saveAll(); render(); return;
@@ -1580,6 +1595,11 @@ function buildBank(keys){
   })();
 }
 function refreshBankUI(){ renderSide(); if(ROUTE.name==="bank"){ var y=scrollY; viewBank(); linkGloss(app); scrollTo(0,y); } }
+function isMine(x){ return x&&!x.pb&&!(window.PACKIDS&&window.PACKIDS[x.id]); }
+function myBcqGroups(){ var g={}; Object.keys(BANK).forEach(function(k){ BANK[k].forEach(function(q){ if(!isMine(q)) return; var key=k+"|"+(q.topic||"General"); if(!g[key]) g[key]={k:k,t:q.topic||"General",n:0,last:0}; g[key].n++; g[key].last=Math.max(g[key].last,q.mine||0); }); }); return Object.keys(g).map(function(x){ return g[x]; }).sort(function(a,b){ return b.last-a.last||a.t.localeCompare(b.t); }); }
+function myBcqSection(){ var gs=myBcqGroups(), n=gs.reduce(function(a,g){ return a+g.n; },0);
+  return '<section class="glass" id="mybcqs" style="padding:18px;display:grid;gap:10px"><h3>✨ My BCQs <span class="hint">('+n+') made with Rev Studio</span></h3>'+(n?'<div class="row"><button class="btn sm" data-act="bank-mine">Practise all my BCQs</button><span class="hint">Newest first. They stay here after you solve them.</span></div>'+
+    gs.map(function(g){ var mm=MOD[g.k.split("-")[0]], ss=SUBJ[g.k.split("-")[1]]; return '<div class="row c-'+g.k.split("-")[1]+'" style="border-top:1px solid var(--line,#ddd);padding-top:8px"><span><b>'+esc(g.t)+'</b><br><small class="hint">'+(mm?mm.icon+' '+esc(mm.name):'')+(ss?' · '+esc(ss.name):'')+' · '+g.n+' BCQs</small></span><span class="spacer"></span><button class="btn sm" data-act="bank-mine" data-k="'+g.k+'" data-t="'+esc(g.t)+'">Practise</button></div>'; }).join(""):'<p class="hint" style="margin:0">BCQs you make in <a href="#studio">Rev Studio</a> appear here, grouped by topic, so you can always find them again.</p>')+'</section>'; }
 function viewBank(){
   setCrumbs([["Home","home"],["BCQ bank"]]);
   var tot=bankTotal(), wrong=Object.keys(BW).length, built=0, rev=0; Object.keys(BANK).forEach(function(k){ BANK[k].forEach(function(q){ if(q.pb) built++; else rev++; }); });
@@ -1592,6 +1612,7 @@ function viewBank(){
     DATA.map(function(m){ return '<tr><td>'+m.icon+' '+esc(m.name)+'</td>'+ORDER.map(function(s){ var k=m.id+"-"+s, n=(BANK[k]||[]).length;
       return '<td class="c-'+s+'"><div class="row"><b class="bank-n">'+n+'</b>'+(n?'<button class="btn sm" data-act="bank-practice" data-k="'+k+'">Practise</button>':'')+'</div></td>'; }).join("")+'</tr>'; }).join("")+'</tbody></table></div>'+
     (rev?'<div class="row" style="margin-top:10px"><span class="spacer"></span><button class="btn sm ghost" data-act="bank-clear">Clear Rev\'s BCQs</button></div>':'')+'</section>';
+  h+=myBcqSection();
   app.innerHTML=h;
 }
 
@@ -2143,6 +2164,7 @@ function viewNotes(p){
     return '<article class="glass modcard"><h2>'+md.icon+' '+esc(md.name)+'</h2><div style="display:grid;gap:8px;margin-top:10px">'+ORDER.map(function(sj){ var ns=notesFor(md.id,sj); if(!ns.length) return "";
       var d=ns.filter(function(n){ return NDONE[n.id]; }).length;
       return '<button type="button" class="subj c-'+sj+'" data-go="notes-'+md.id+'-'+sj+'"><span class="dot"></span><b>'+SUBJ[sj].icon+' '+SUBJ[sj].name+'</b><span class="meta">'+ns.length+' topics</span><span class="bar"><i style="width:'+Math.round(100*d/ns.length)+'%"></i></span></button>'; }).join("")+'</div></article>'; }).join("")+'</div>';
+  h+=myMadeSection("notes");
   app.innerHTML=h;
 }
 function viewNotesTopics(m,s){
@@ -3194,14 +3216,14 @@ function jobNote(m,s,title,detail){ return {label:"Notes: "+title,run:function()
 function jobCards(m,s,topic,n,viva){ var jobs=[]; for(var k=0;k<n;k+=30){ (function(cnt){ jobs.push({label:(viva?"Viva: ":"Flashcards: ")+topic,run:function(){ return llmAsk(cardsPrompt(m,s,topic,cnt,viva),20000).then(function(t){ var arr=jsonArr(t), added=0;
   arr.forEach(function(c,i){ if(!c||!c.q||!c.a) return; var card={id:"my"+Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),topic:topic,type:viva?"Viva":(TYPES.indexOf(c.type)>=0?c.type:"Concept"),q:tidyMd(c.q),a:tidyMd(c.a),mod:m,subj:s,ai:true}; if(addMyCard(card)){ MYCARDS.push(card); added++; } });
   LS.set("mycards",MYCARDS); if(!added) throw new Error("no cards"); }); }}); })(Math.min(30,n-k)); } return jobs; }
-function jobMcqs(m,s,topic,n){ var jobs=[]; for(var k=0;k<n;k+=40){ (function(cnt){ jobs.push({label:"BCQs: "+topic,run:function(){ return llmAsk(mcqPrompt(m,s,topic,cnt),30000).then(function(t){ var qs=parseQs(t,m,s); qs.forEach(function(q){ if(!q.topic||q.topic==="General") q.topic=topic; q.stem=tidyMd(q.stem); q.options=q.options.map(function(o){ return tidyMd(capFirst(o)); }); q.why=q.why.map(tidyMd); }); if(!qs.length) throw new Error("no questions"); var key=m+"-"+s; BANK[key]=(BANK[key]||[]).concat(qs); saveBank(); }); }}); })(Math.min(40,n-k)); } return jobs; }
+function jobMcqs(m,s,topic,n){ var jobs=[]; for(var k=0;k<n;k+=40){ (function(cnt){ jobs.push({label:"BCQs: "+topic,run:function(){ return llmAsk(mcqPrompt(m,s,topic,cnt),30000).then(function(t){ var qs=parseQs(t,m,s); qs.forEach(function(q){ if(!q.topic||q.topic==="General") q.topic=topic; q.stem=tidyMd(q.stem); q.options=q.options.map(function(o){ return tidyMd(capFirst(o)); }); q.why=q.why.map(tidyMd); q.mine=Date.now(); }); if(!qs.length) throw new Error("no questions"); var key=m+"-"+s; BANK[key]=(BANK[key]||[]).concat(qs); saveBank(); }); }}); })(Math.min(40,n-k)); } return jobs; }
 function jobTopicPack(m,s,t,nc,nv,nm){
   var prompt="For "+MOD[m].name+" "+SUBJ[s].name+", topic: "+t+" (JSMU third prof), write in one reply:\n"+(nc>0?"- "+nc+" flashcards (mix of Concept, Case, Compare)\n":"")+(nv>0?"- "+nv+" viva-voce questions with model answers\n":"")+(nm>0?"- "+nm+" single-best-answer MCQs (5 options, mixed Easy/Medium/Hard, one-liners and short vignettes, an explanation for every option)\n":"")+
     "Cover the whole topic without duplicates.\nReturn ONLY one JSON object: {\"cards\":[{\"type\":\"Concept|Case|Compare\",\"q\":\"...\",\"a\":\"markdown answer\"}],\"viva\":[{\"q\":\"...\",\"a\":\"...\"}],\"mcqs\":[{\"stem\":\"...\",\"options\":[\"\",\"\",\"\",\"\",\"\"],\"correct\":0,\"explanations\":[\"why each option is right or wrong\"],\"difficulty\":\"Easy|Medium|Hard\"}]}";
   return {label:"Topic pack: "+t,run:function(){ return llmAsk(prompt,48000).then(function(txt){ var a=txt.indexOf("{"), b=txt.lastIndexOf("}"); if(a<0||b<=a) throw new Error("no JSON"); var o=JSON.parse(txt.slice(a,b+1)), added=0;
     function card(c,i,typ){ if(!c||!c.q||!c.a) return; var x={id:"my"+Date.now().toString(36)+typ[0]+i+Math.random().toString(36).slice(2,5),topic:t,type:typ==="Viva"?"Viva":(TYPES.indexOf(c.type)>=0&&c.type!=="Viva"?c.type:"Concept"),q:tidyMd(c.q),a:tidyMd(c.a),mod:m,subj:s,ai:true}; if(addMyCard(x)){ MYCARDS.push(x); added++; } }
     (o.cards||[]).forEach(function(c,i){ card(c,i,"C"); }); (o.viva||[]).forEach(function(c,i){ card(c,i,"Viva"); }); LS.set("mycards",MYCARDS);
-    if(o.mcqs&&o.mcqs.length){ var qs=parseQs(JSON.stringify(o.mcqs),m,s); qs.forEach(function(q){ q.topic=t; q.stem=tidyMd(q.stem); q.options=q.options.map(function(o){ return tidyMd(capFirst(o)); }); q.why=q.why.map(tidyMd); }); var key=m+"-"+s; BANK[key]=(BANK[key]||[]).concat(qs); saveBank(); added+=qs.length; }
+    if(o.mcqs&&o.mcqs.length){ var qs=parseQs(JSON.stringify(o.mcqs),m,s); qs.forEach(function(q){ q.topic=t; q.mine=Date.now(); q.stem=tidyMd(q.stem); q.options=q.options.map(function(o){ return tidyMd(capFirst(o)); }); q.why=q.why.map(tidyMd); }); var key=m+"-"+s; BANK[key]=(BANK[key]||[]).concat(qs); saveBank(); added+=qs.length; }
     if(!added) throw new Error("nothing usable"); }); },
     fallback:function(){ var L=[]; if(nc>0) L=L.concat(jobCards(m,s,t,nc,false)); if(nv>0) L=L.concat(jobCards(m,s,t,nv,true)); if(nm>0) L=L.concat(jobMcqs(m,s,t,nm)); return L; }};
 }
@@ -3253,6 +3275,7 @@ function viewStudio(p){
     (ST.what!=="notes"?'<label class="hint">How many <input type="number" class="input" id="st-n" min="1" max="200" value="'+ST.n+'" style="width:80px"></label>':'')+'<button type="button" class="btn" data-st="go">✨ Make it</button></div>'+
     '<p class="hint">Leave the topic empty to do <b>every topic</b> of '+esc(MOD[m].name)+' '+SUBJ[ST.s].name+' ('+tps.length+').</p></section>'+
   '';
+  h+=myMadeSection("all");
   app.innerHTML=h; drawJobs();
   function sbtn(k,ic,t,d){ return '<button type="button" class="tile glass" data-st="bulk" data-v="'+k+'"><span class="ic">'+ic+'</span><b>'+t+'</b><small>'+esc(d)+'</small></button>'; }
   app.querySelectorAll("[data-st]").forEach(function(b){ b.addEventListener("click",function(){ var a=b.dataset.st, v=b.dataset.v; var ti=$("#st-topic"); if(ti) ST.topic=ti.value.trim(); var ni=$("#st-n"); if(ni) ST.n=Math.max(1,Math.min(200,+ni.value||20));
@@ -3700,12 +3723,12 @@ function freezeVersion(){ /* drop cached copies of older versions so only this f
 /* load a published pack (GitHub Pages): becomes part of the app, no button needed */
 function packTidy(o){ /* one time: replace this device's older, messier copy of Rev's work with the cleaned pack */
   if(!o.clean||S.packClean===o.clean) return; var keepN={}, C={}, Q={}; (o.notes||[]).forEach(function(n){ keepN[n.id]=1; }); (o.cards||[]).forEach(function(c){ C[c.id]=c; }); Object.keys(o.bank||{}).forEach(function(k){ o.bank[k].forEach(function(q){ Q[q.id]=q; }); });
-  kvKeys("ainote:").then(function(ks){ return Promise.all(ks.map(function(k){ var id=k.slice(7); return kvGet(k).then(function(n){ if(n&&n.t<=Date.parse(o.at||0)+60000&&!keepN[id]) return delAiNote(id); }); })); }).then(function(){
+  kvKeys("ainote:").then(function(ks){ return Promise.all(ks.map(function(k){ var id=k.slice(7); return kvGet(k).then(function(n){ /* never delete the student's own notes on an update */ }); })); }).then(function(){
     MYCARDS.forEach(function(c){ var x=C[c.id]; if(x&&(x.topic!==c.topic||x.mod!==c.mod)){ var b=BYID[c.id]; if(b){ var arr=MOD[b.mod].subjects[b.subj].cards; var i=arr.indexOf(b); if(i>=0) arr.splice(i,1); b.topic=x.topic; b.mod=x.mod; MOD[b.mod].subjects[b.subj].cards.push(b); } c.topic=x.topic; c.mod=x.mod; } });
     LS.set("mycards",MYCARDS);
     var nb={}; Object.keys(BANK).forEach(function(k){ BANK[k].forEach(function(q){ var x=Q[q.id]; if(x){ q.topic=x.topic; q.mod=x.mod; q.stem=x.stem; } var kk=q.pb?k:(q.mod||k.split("-")[0])+"-"+(q.subj||k.split("-")[1]); (nb[kk]=nb[kk]||[]).push(q); }); }); BANK=nb; saveBank();
     S.packClean=o.clean; saveAll(); try{ render(); }catch(e){} }).catch(function(){}); }
-function loadPack(o){ if(!o||o.kind!=="pack") return; packTidy(o); (o.notes||[]).forEach(function(n){ if(!NBYID[n.id]) addAiNote(n); });
+function loadPack(o){ if(!o||o.kind!=="pack") return; packTidy(o); var PKID={}; (o.notes||[]).forEach(function(n){ PKID[n.id]=1; }); (o.cards||[]).forEach(function(c){ PKID[c.id]=1; }); Object.keys(o.bank||{}).forEach(function(k){ (o.bank[k]||[]).forEach(function(q){ PKID[q.id]=1; }); }); window.PACKIDS=PKID; (o.notes||[]).forEach(function(n){ if(!NBYID[n.id]) addAiNote(n); });
   (o.cards||[]).forEach(function(c){ if(!BYID[c.id]){ var x=Object.assign({},c); addMyCard(x); } });
   Object.keys(o.bank||{}).forEach(function(k){ var have={}; (BANK[k]||[]).forEach(function(q){ have[q.id]=1; }); BANK[k]=(BANK[k]||[]).concat((o.bank[k]||[]).filter(function(q){ return !have[q.id]; })); });
   if(o.done&&(o.ver||1)>=COMPLETE_VER){ S.completeDone=true; S.completeVer=COMPLETE_VER; S.completeRun=false; } PACKED=true; }
