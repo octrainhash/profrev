@@ -565,7 +565,7 @@ var LS = {
 };
 /* AI provider defaults: the single place for base URLs and model names */
 var PROV_DEF={ anthropicBase:"https://api.anthropic.com", openrouterBase:"https://openrouter.ai/api/v1", anthropicVersion:"2023-06-01",
-  models:["claude-fable-5-2","claude-opus-5-5","claude-sonnet-5-5","claude-haiku-5-5"], claudeMode:"claude-sonnet-5-5", timeoutMs:90000 };
+  models:["claude-fable-5-2","claude-opus-5-5","claude-sonnet-5-5","claude-haiku-5-5"], claudeMode:"claude-sonnet-5-5", timeoutMs:300000 };
 var DEF = {name:"", prof:"", mode:"system", accent:"#7c5cff", accent2:"#ff6fb5", glass:"high", bg:"aurora", motion:"on", fs:16, goal:40, apiKey:"", orModel:"anthropic/claude-sonnet-5.5", gemKey:"", gemModel:"gemini-3.5-flash-lite", provider:"gemini"};
 var S = Object.assign({}, DEF, LS.get("settings",{}));
 if(S.name==="Hareem") S.name="";
@@ -1972,7 +1972,7 @@ function aiViaOpenRouter(ctxText){
   var n=0;
   function step(){
     if(n++>8) return Promise.resolve("I stopped after several steps. Ask me to continue if needed.");
-    return llmFetch({model:S.orModel||"anthropic/claude-sonnet-5.5",max_tokens:2500,reasoning:{effort:"medium"},tools:tools,messages:msgs},AI.ctrl.signal)
+    return llmFetch({model:S.orModel||"anthropic/claude-sonnet-5.5",max_tokens:12000,reasoning:{effort:"medium"},tools:tools,messages:msgs},AI.ctrl.signal)
     .then(function(j){
       var m=(j.choices&&j.choices[0]&&j.choices[0].message)||{}; var text=m.content||"";
       if(liveBubble && text) liveBubble.innerHTML=md(text);
