@@ -2844,7 +2844,7 @@ function teachSend(t,userText){
     if(msgs.length===1) msgs.push({role:"user",content:"Start the lesson."});
     t.live=""; t._said=0; t._liveMi=t.msgs.length; var lastDraw=0;
     window.__LLMSTREAM=function(full){ if(TEACH!==t) return; t.live=full; var now=Date.now(); if(now-lastDraw>140){ lastDraw=now; teachDrawLive(t); } if(S.voiceOn) teachSpeakLive(t,full,false); };
-    p=llmFetch({model:S.orModel||"anthropic/claude-sonnet-5.5",max_tokens:3000,reasoning:{effort:S.voiceOn?"low":"medium"},messages:msgs}).then(function(j){ window.__LLMSTREAM=null; return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||""; },function(e){ window.__LLMSTREAM=null; throw e; });
+    p=llmFetch({model:S.orModel||"anthropic/claude-sonnet-5.5",max_tokens:12000,reasoning:{effort:S.voiceOn?"low":"medium"},messages:msgs}).then(function(j){ window.__LLMSTREAM=null; return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||""; },function(e){ window.__LLMSTREAM=null; throw e; });
   } else if(AI.mode!=="none"){
     var tr=t.msgs.filter(function(m){ return m.role!=="pic"&&m.role!=="info"; }).slice(-16).map(function(m){ return (m.role==="user"?"STUDENT: ":"TEACHER: ")+m.text; }).join("\n\n");
     p=aiComplete(sys+"\n\nConversation so far:\n"+(tr||"(none — start the lesson)")+"\n\nTEACHER:");
@@ -2936,7 +2936,7 @@ function teachReportPrompt(t){
     "Base it on my marked answers"+(ms.length?":\n"+ms.map(line).join("\n"):" (none marked yet — say so and suggest a quick quiz)")+"\nand on everything we discussed. Do not write a VERDICT line.";
 }
 function teachLLM(sys,user){
-  if(AI.mode==="key" && prov()!=="anthropic") return llmFetch({model:S.orModel||"anthropic/claude-sonnet-5.5",max_tokens:3000,messages:[{role:"system",content:sys},{role:"user",content:user}]}).then(function(j){ return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||""; });
+  if(AI.mode==="key" && prov()!=="anthropic") return llmFetch({model:S.orModel||"anthropic/claude-sonnet-5.5",max_tokens:12000,messages:[{role:"system",content:sys},{role:"user",content:user}]}).then(function(j){ return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||""; });
   if(AI.mode!=="none") return aiComplete(sys+"\n\n"+user);
   return Promise.reject(new Error("Add a Gemini or OpenRouter key in Settings → AI tutor first.")); }
 function teachMistakeCards(t){
