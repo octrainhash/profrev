@@ -4883,6 +4883,67 @@ TOOLS.push({name:"open_guide",description:"Open the How to use ProfRev guide pag
   llmFetch=function(body,signal){ return base(body,signal).then(function(j){ return cont(j,body,signal,0); }); };
 })();
 
+/* ---------- Rev full access: read and drive everything in ProfRev (BCQ bank tests by topic, notes, any screen control, settings) ---------- */
+function raText(h,max){ var t=String(h||"").replace(/<\/(p|li|h[1-6]|tr)>/g,"\n").replace(/<(td|th)[^>]*>/g," | ").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim(); return max&&t.length>max?t.slice(0,max):t; }
+function raLow(x){ return String(x||"").toLowerCase(); }
+function raModId(x){ if(!x) return null; var q=raLow(x); var m=DATA.filter(function(d){ return d.id===q||raLow(d.name).indexOf(q)>=0||q.indexOf(raLow(d.name).split(" ")[0])>=0; })[0]; return m?m.id:null; }
+function raSubjId(x){ if(!x) return null; var q=raLow(x); var s=ORDER.filter(function(k){ return k===q||raLow(SUBJ[k].name).indexOf(q)>=0||raLow(SUBJ[k].short)===q||q.indexOf(k)===0; })[0]; return s||null; }
+function raList(v,fn){ if(v==null||v==="") return []; return (Array.isArray(v)?v:[v]).map(fn).filter(Boolean); }
+function raBankPool(i){ var mods=raList(i.modules||i.module,raModId), subs=raList(i.subjects||i.subject,raSubjId), tops=raList(i.topics||i.topic,function(t){ return raLow(t).trim(); }), kw=raList(i.keywords||i.keyword,function(t){ return raLow(t).trim(); });
+  var pool=bankAll().filter(function(q){
+    if(mods.length&&mods.indexOf(q.mod)<0) return false;
+    if(subs.length&&subs.indexOf(q.subj)<0) return false;
+    if(tops.length&&!tops.some(function(t){ return raLow(q.topic).indexOf(t)>=0; })) return false;
+    if(kw.length){ var txt=raLow(q.stem+" "+q.options.join(" ")+" "+q.topic); if(!kw.some(function(k){ return txt.indexOf(k)>=0; })) return false; }
+    if(i.difficulty&&i.difficulty!=="Mixed"&&q.difficulty!==i.difficulty) return false;
+    if(i.only==="unseen"&&typeof BSEEN!=="undefined"&&BSEEN[q.id]) return false;
+    if(i.only==="wrong"&&!BW[q.id]) return false;
+    if(i.only==="mine"&&!(typeof isMine==="function"&&isMine(q))) return false;
+    return true; });
+  return {pool:pool,mods:mods,subs:subs,tops:tops,kw:kw}; }
+TOOLS.push({name:"bcq_bank_overview",description:"See what is in the BCQ bank: how many BCQs per module and subject, and the topics with counts. Filter by module and/or subject. Use before start_bcq_test so you can pick real topic names.",
+  inputSchema:{type:"object",properties:{module:{type:"string"},subject:{type:"string"}}},
+  execute:function(i){ var r=raBankPool({module:i.module,subject:i.subject}), by={}, tp={};
+    r.pool.forEach(function(q){ var k=((MOD[q.mod]||{}).name||"Other")+" · "+((SUBJ[q.subj]||{}).name||"Mixed"); by[k]=(by[k]||0)+1; tp[q.topic]=(tp[q.topic]||0)+1; });
+    return {total:r.pool.length,by_module_subject:by,topics:Object.keys(tp).sort(function(a,b){ return tp[b]-tp[a]; }).slice(0,120).map(function(t){ return t+" ("+tp[t]+")"; })}; }});
+TOOLS.push({name:"start_bcq_test",description:"Start a test from the BCQ bank (the real hand-written BCQs) right now. Any mix of filters: modules and subjects (names or ids, e.g. Foundation, micro), topics (words from topic names, e.g. 'Vaccines', 'Immunology'), keywords that must appear in the question (e.g. 'warfarin'), difficulty, only unseen / previously wrong / mine. count = number of questions (default 20, up to 500, or 0 for all that match). mode practice (instant feedback) or exam (timed, marks at the end).",
+  inputSchema:{type:"object",properties:{modules:{type:"array",items:{type:"string"}},subjects:{type:"array",items:{type:"string"}},topics:{type:"array",items:{type:"string"}},keywords:{type:"array",items:{type:"string"}},difficulty:{type:"string",enum:["Mixed","Easy","Medium","Hard"]},only:{type:"string",enum:["all","unseen","wrong","mine"]},count:{type:"number"},mode:{type:"string",enum:["practice","exam"]},title:{type:"string"}}},
+  execute:function(i){ var r=raBankPool(i); if(!r.pool.length) return {error:"No BCQs match. Call bcq_bank_overview to see modules, subjects and topics."};
+    var n=i.count===0?r.pool.length:Math.min(Math.max(1,+i.count||20),500), items=shuffle(r.pool.slice()).slice(0,n).map(bankItem);
+    var nm=i.title||[r.mods.map(function(m){ return MOD[m].name; }).join(" + "),r.subs.map(function(s){ return SUBJ[s].short; }).join(" + "),r.tops.length?r.tops.join(", "):"",r.kw.length?"“"+r.kw.join(", ")+"”":""].filter(Boolean).join(" · ")||"BCQ bank";
+    startQuiz(items,nm+(i.difficulty&&i.difficulty!=="Mixed"?" · "+i.difficulty:""),i.mode||"practice"); closeAIOnMobile(); return {started:items.length,matched:r.pool.length,title:nm}; }});
+TOOLS.push({name:"read_note",description:"READ the full text of a ProfRev topic note (pharma, patho, micro, forensic or community, any module) so you can teach or answer from it. Give topic words; optional module and subject. Long notes come in parts: pass offset. Set open=true to also show it on screen.",
+  inputSchema:{type:"object",properties:{query:{type:"string"},module:{type:"string"},subject:{type:"string"},offset:{type:"number"},open:{type:"boolean"}},required:["query"]},
+  execute:function(i){ var m=raModId(i.module), s=raSubjId(i.subject), ws=raLow(i.query).split(/[^a-z0-9]+/).filter(function(w){ return w.length>2; }), best=null, bs=0;
+    NOTESDATA.forEach(function(n){ if(m&&n.mod!==m) return; if(s&&n.subj!==s) return; var t=raLow(n.title+" "+(n.sub||"")), sc=0; ws.forEach(function(w){ if(t.indexOf(w)>=0) sc+=3; else if(raLow(n.html).indexOf(w)>=0) sc+=0.2; }); if(sc>bs){ bs=sc; best=n; } });
+    if(!best) return {error:"No note matches"}; var full=raText(best.html), off=+(i.offset||0);
+    if(i.open){ go("note-"+best.id); closeAIOnMobile(); }
+    return {title:best.title,module:(MOD[best.mod]||{}).name,subject:(SUBJ[best.subj]||{}).name,text:full.slice(off,off+7000),next_offset:off+7000<full.length?off+7000:null}; }});
+function raControls(){ var out=[]; [["#app","page"],["#side","menu"],["#ai","Rev panel"]].forEach(function(p){ var r=document.querySelector(p[0]); if(!r) return;
+  r.querySelectorAll("button,a[href],[data-go],[data-act],[role=tab],select,input,textarea").forEach(function(el){ if(el.offsetParent===null&&el.tagName!=="SELECT") return; if(el.type==="password") return;
+    var t=(el.getAttribute("aria-label")||el.textContent||el.placeholder||el.value||el.title||el.getAttribute("data-tip")||"").replace(/\s+/g," ").trim().slice(0,80); if(!t) return;
+    out.push({el:el,text:t,where:p[1],kind:/^(INPUT|TEXTAREA)$/.test(el.tagName)&&el.type!=="checkbox"?"text box":el.tagName==="SELECT"?"dropdown":"button"}); }); });
+  return out; }
+TOOLS.push({name:"screen_controls",description:"List every button, chip, tab, link, text box and dropdown visible on the current screen, the menu and the Rev panel, so you can operate any of them with press_control. Use this to do anything she could do by tapping.",inputSchema:{type:"object",properties:{filter:{type:"string"}}},
+  execute:function(i){ var f=raLow(i.filter); return raControls().map(function(c,k){ return {n:k,text:c.text,kind:c.kind,where:c.where}; }).filter(function(c){ return !f||raLow(c.text).indexOf(f)>=0; }).slice(0,200); }});
+TOOLS.push({name:"press_control",description:"Operate a control on screen, by its number from screen_controls or by its text: press a button, chip, tab or link; choose a dropdown option (value); or type into a text box (value, and submit=true to press Enter). Use for any action that has no dedicated tool.",inputSchema:{type:"object",properties:{n:{type:"number"},text:{type:"string"},value:{type:"string"},submit:{type:"boolean"}}},
+  execute:function(i){ var C=raControls(), c=null; if(i.n!=null) c=C[i.n]; if(!c&&i.text){ var q=raLow(i.text); c=C.filter(function(x){ return raLow(x.text)===q; })[0]||C.filter(function(x){ return raLow(x.text).indexOf(q)>=0; })[0]; }
+    if(!c) return {error:"No control matches. Call screen_controls first."}; var el=c.el;
+    if(el.tagName==="SELECT"){ if(i.value==null) return {error:"Give value",options:[].map.call(el.options,function(o){ return o.textContent; })}; var o=[].filter.call(el.options,function(o){ return o.value===i.value||raLow(o.textContent)===raLow(i.value); })[0]; if(!o) return {error:"No such option"}; el.value=o.value; el.dispatchEvent(new Event("change",{bubbles:true})); return {set:c.text,to:o.textContent}; }
+    if(c.kind==="text box"){ el.focus(); el.value=i.value==null?"":String(i.value); el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); if(i.submit) el.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true})); return {typed:c.text}; }
+    el.click(); return {pressed:c.text}; }});
+TOOLS.push({name:"open_route",description:"Open any in-app address directly. Examples: home, bank (BCQ bank), quiz (quiz builder), study, tables, atlas, ospe, notes-<module>-<subject> (e.g. notes-foundation-micro), note-<id>, m-<module>-<subject>, studio, mine, settings, plan.",inputSchema:{type:"object",properties:{route:{type:"string"}},required:["route"]},
+  execute:function(i){ var r=String(i.route||"").replace(/^#/,""); go(r); closeAIOnMobile(); return {opened:r}; }});
+TOOLS.push({name:"read_screen",description:"Read all the text currently shown on her screen (a note, a quiz question and its options, results, the BCQ bank, settings, anything). Long pages come in parts: pass offset.",inputSchema:{type:"object",properties:{offset:{type:"number"}}},
+  execute:function(i){ var a=document.getElementById("app"), t=(a?a.innerText:"").replace(/\n{3,}/g,"\n\n"), off=+(i.offset||0); return {page:location.hash||"#home",text:t.slice(off,off+8000),next_offset:off+8000<t.length?off+8000:null}; }});
+TOOLS.push({name:"change_setting",description:"Change any of her app settings (not API keys). Call with no key to list the settings and their current values.",inputSchema:{type:"object",properties:{key:{type:"string"},value:{}}},
+  execute:function(i){ var ok=Object.keys(DEF).filter(function(k){ return !/key|api|token|secret/i.test(k); });
+    if(!i.key) { var cur={}; ok.forEach(function(k){ cur[k]=S[k]; }); return {settings:cur}; }
+    if(ok.indexOf(i.key)<0) return {error:"Unknown or protected setting",settings:ok};
+    var v=i.value; if(typeof DEF[i.key]==="number") v=+v; if(typeof DEF[i.key]==="boolean") v=(v===true||v==="true"||v==="on");
+    S[i.key]=v; LS.set("settings",S); if(typeof applyTheme==="function") applyTheme(); render(); return {set:i.key,to:v}; }});
+INSTR+="\n- FULL ACCESS: you can do anything in ProfRev that she can. For tests from the real BCQ bank (e.g. 'test me on Foundation micro vaccines, 30 questions, exam mode') call bcq_bank_overview if you need topic names, then start_bcq_test. Use read_note to read any topic note, read_screen to see what is on screen, and screen_controls + press_control to press any button, chip or tab, choose dropdowns or type into boxes. open_route opens any page; change_setting changes settings. Never say you cannot do something in the app: find the control and do it.";
+
 /* ---------- start ---------- */
 applyTheme();
 if(window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener && matchMedia("(prefers-color-scheme: dark)").addEventListener("change",function(){ if(S.mode==="system") applyTheme(); });
