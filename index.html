@@ -1331,7 +1331,7 @@ function viewSettings(){
     '<div class="setrow"><label for="s-orm">OpenRouter model</label><input class="input" id="s-orm" value="'+esc(S.orModel)+'"></div><p class="setrow help hint">Default anthropic/claude-sonnet-5.5. For cheaper chats try anthropic/claude-haiku-5.5.</p>'+
     '<div class="row"><button type="button" class="btn sm ghost" data-act="gkey-clear">Remove Gemini key</button><button type="button" class="btn sm ghost" data-act="key-clear">Remove OpenRouter key</button></div></section>';
   h+='<section class="glass setgrid" style="padding:22px"><h2>💾 Backup your progress</h2><p class="hint" style="margin:0;font-size:.92rem">Progress lives on each device separately. Copy it here and paste it into ProfRev on another device to move it across.</p>'+
-    '<div class="row"><button type="button" class="btn sm" data-act="exp-copy">📋 Copy backup</button>'+(IS_FILE?'<button type="button" class="btn sm ghost" data-act="exp-file">⬇️ Save backup file</button>':'')+'<label class="btn sm ghost" style="cursor:pointer">📂 Load backup file<input type="file" id="imp-file" accept=".json,application/json" hidden></label></div>'+
+    '<div class="row"><button type="button" class="btn sm" data-act="exp-copy">📋 Copy backup</button>'+(IS_FILE?'<button type="button" class="btn sm ghost" data-act="exp-file">⬇️ Save backup file</button>':'')+'<label class="btn sm ghost" style="cursor:pointer">📂 Load backup file<input type="file" id="imp-file" hidden></label></div>'+
     '<textarea id="imp-txt" placeholder="…or paste a backup here, then press Restore"></textarea><div class="row"><button type="button" class="btn sm ghost" data-act="imp-txt">♻️ Restore from pasted text</button><span class="spacer"></span><button type="button" class="btn sm warn" data-act="reset">Reset all progress</button></div></section>';
   app.innerHTML=h;
   $("#s-name").addEventListener("input",function(){ S.name=this.value.trim(); saveAll(); renderSide(); });
@@ -1478,7 +1478,7 @@ function act(a, el){
     case "gkey-clear": S.gemKey=""; saveAll(); aiInit(); render(); toast("Gemini key removed"); return;
     case "set-prov": S.provider=d.v; saveAll(); aiInit(); render(); toast(S.provider==="gemini"?(S.gemKey?"Rev now uses Gemini":"Now paste your Gemini key below"):(isOR()?"Rev now uses Claude via OpenRouter":"Now paste your OpenRouter key below")); return;
     case "exp-copy": { var txt=exportData(); if(navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ toast("Backup copied. Paste it into Settings on another device."); },function(){ $("#imp-txt").value=txt; toast("Copy blocked: the backup is in the box below, copy it manually."); }); else { $("#imp-txt").value=txt; toast("Backup is in the box below."); } return; }
-    case "exp-file": { try{ var b=new Blob([exportData()],{type:"application/json"}); var aa=document.createElement("a"); aa.href=URL.createObjectURL(b); aa.download="profrev-backup-"+today()+".json"; document.body.appendChild(aa); aa.click(); aa.remove(); }catch(e){ toast("Download not allowed here; use Copy backup."); } return; }
+    case "exp-file": { try{ var b=new Blob([exportData()],{type:"application/json"}); var aa=document.createElement("a"); aa.href=URL.createObjectURL(b); aa.download="profrev-backup-"+today()+".profrev"; document.body.appendChild(aa); aa.click(); aa.remove(); }catch(e){ toast("Download not allowed here; use Copy backup."); } return; }
     case "imp-txt": importData($("#imp-txt").value); return;
     case "reset": if(!el.dataset.sure){ el.dataset.sure="1"; el.textContent="Tap again to erase all progress"; setTimeout(function(){ if(el.isConnected){ delete el.dataset.sure; el.textContent="Reset all progress"; } },4000); return; } SRS={}; BM={}; NOTES={}; QH=[]; MISS={}; DAYS={}; BW={}; saveAll(); toast("Progress reset (your BCQ bank is kept)"); render(); return;
   }
@@ -2329,7 +2329,7 @@ function collectAll(){
   }).then(function(r){ return {app:"profrev",kind:"everything",v:2,exported:new Date().toISOString(),settings:settingsNoKeys(),srs:SRS,bookmarks:BM,cardNotes:NOTES,quiz:QH,miss:MISS,days:DAYS,bank:BANK,bankwrong:BW,mycards:MYCARDS,notesdone:NDONE,
       stickies:STICKIES,pages:r[0].filter(Boolean),annotations:r[1],teach:r[2].filter(Boolean),files:FILES}; });
 }
-function backupAll(){ collectAll().then(function(all){ downloadBlob(new Blob([JSON.stringify(all)],{type:"application/json"}),"ProfRev backup "+new Date().toISOString().slice(0,10)+".json"); toast("Backup file saved. Keep it in Files, Drive or anywhere."); }); }
+function backupAll(){ collectAll().then(function(all){ downloadBlob(new Blob([JSON.stringify(all)],{type:"application/json"}),"ProfRev backup "+new Date().toISOString().slice(0,10)+".profrev"); toast("Backup file saved. Keep it in Files, Drive or anywhere."); }); }
 function restoreAll(file){
   file.text().then(function(t){ var o=JSON.parse(t); if(!o||o.app!=="profrev") throw new Error("Not a ProfRev backup");
     var jobs=[];
@@ -3698,7 +3698,7 @@ function deckExport(m,s,topic){ var cards=CARDS.filter(function(c){ return c.mod
   return kvKeys("ainote:").then(function(ks){ return Promise.all(ks.map(function(k){ return kvGet(k); })); }).then(function(all){ var ns=all.filter(function(x){ return x&&notes.some(function(n){ return n.id===x.id; }); });
     var qs=(BANK[m+"-"+s]||[]).filter(function(q){ return !topic||q.topic===topic; });
     var deck={app:"profrev",kind:"deck",v:1,title:(topic||MOD[m].name+" "+SUBJ[s].name),cards:cards,notes:ns,bank:qs,mod:m,subj:s};
-    downloadBlob(new Blob([JSON.stringify(deck)],{type:"application/json"}),"ProfRev deck - "+deck.title.replace(/[\\/:*?"<>|]/g," ")+".json"); toast("Deck saved: send it to your friends"); }); }
+    downloadBlob(new Blob([JSON.stringify(deck)],{type:"application/json"}),"ProfRev deck - "+deck.title.replace(/[\\/:*?"<>|]/g," ")+".profrev"); toast("Deck saved: send it to your friends"); }); }
 function deckImport(o){ var n=0; (o.cards||[]).forEach(function(c){ if(!BYID[c.id]&&addMyCard(c)){ MYCARDS.push(c); n++; } }); LS.set("mycards",MYCARDS);
   (o.bank||[]).forEach(function(q){ var k=q.mod+"-"+q.subj; BANK[k]=BANK[k]||[]; if(!BANK[k].some(function(x){ return x.id===q.id; })) BANK[k].push(q); }); saveBank();
   return Promise.all((o.notes||[]).map(function(x){ return kvSet("ainote:"+x.id,x).then(function(){ addAiNote(x); }); })).then(function(){ toast("📦 Imported "+n+" cards, "+(o.notes||[]).length+" notes, "+(o.bank||[]).length+" MCQs ✓"); }); }
@@ -3715,7 +3715,7 @@ PLUS.sync=function(){
   app.querySelectorAll("[data-sy]").forEach(function(b){ b.addEventListener("click",function(){ var a=b.dataset.sy;
     if(a==="save") backupAll();
     else if(a==="deck") deckExport($("#sh-m").value,$("#sh-s").value,$("#sh-t").value.trim());
-    else if(a==="auto") window.showSaveFilePicker({suggestedName:"ProfRev sync.json",types:[{description:"ProfRev sync",accept:{"application/json":[".json"]}}]}).then(function(hd){ SYNCH=hd; return kvSet("synchandle",hd); }).then(syncWrite).then(function(ok){ toast(ok?"Automatic sync is on ✓":"Couldn't write the sync file"); PLUS.sync(); }).catch(function(){}); }); });
+    else if(a==="auto") window.showSaveFilePicker({suggestedName:"ProfRev sync.profrev",types:[{description:"ProfRev sync",accept:{"application/octet-stream":[".profrev"]}}]}).then(function(hd){ SYNCH=hd; return kvSet("synchandle",hd); }).then(syncWrite).then(function(ok){ toast(ok?"Automatic sync is on ✓":"Couldn't write the sync file"); PLUS.sync(); }).catch(function(){}); }); });
   $("#sy-in").addEventListener("change",function(){ var f=this.files[0]; this.value=""; if(f) restoreAll(f); });
   $("#sh-in").addEventListener("change",function(){ var f=this.files[0]; this.value=""; if(!f) return; f.text().then(function(t){ var o=JSON.parse(t); if(o.kind==="deck"||o.kind==="pack"||o.kind==="challenge") return deckImport(o); if(o.app==="profrev") return restoreAll(f); throw new Error("Not a ProfRev deck"); }).then(function(){ render(); }).catch(function(e){ toast(String(e.message||e)); }); });
 };
@@ -3979,7 +3979,7 @@ PLUS.results=function(){
 var CHAL=null;
 function chalScoreboard(g){ var sc=(g.scores||[]).slice().sort(function(a,b){ return b.pct-a.pct||a.secs-b.secs; });
   return sc.length?'<ol class="board">'+sc.map(function(x,i){ return '<li><span>'+(i===0?"🥇":i===1?"🥈":i===2?"🥉":"🎗️")+' <b>'+esc(x.name)+'</b></span><span>'+x.pct+'%'+(x.secs?' · '+fmtT(x.secs):'')+'</span></li>'; }).join("")+'</ol>':'<p class="hint">No scores yet: be the first.</p>'; }
-function chalExport(g){ downloadBlob(new Blob([JSON.stringify({app:"profrev",kind:"challenge",v:1,id:g.id,title:g.title,from:g.from,t:g.t,qs:g.qs,scores:g.scores||[]})],{type:"application/json"}),"ProfRev challenge - "+g.title.replace(/[\\/:*?"<>|]/g," ")+".json"); toast("📤 Challenge saved: send the file to your group (WhatsApp, email…)"); }
+function chalExport(g){ downloadBlob(new Blob([JSON.stringify({app:"profrev",kind:"challenge",v:1,id:g.id,title:g.title,from:g.from,t:g.t,qs:g.qs,scores:g.scores||[]})],{type:"application/json"}),"ProfRev challenge - "+g.title.replace(/[\\/:*?"<>|]/g," ")+".profrev"); toast("📤 Challenge saved: send the file to your group (WhatsApp, email…)"); }
 function chalImport(o){ return kvGet("group:"+o.id).then(function(g){ if(!g){ g={id:o.id,title:o.title,from:o.from,t:o.t||Date.now(),qs:o.qs,scores:[]}; }
   (o.scores||[]).forEach(function(s){ var i=g.scores.findIndex(function(x){ return x.name===s.name; }); if(i<0) g.scores.push(s); else if(s.pct>g.scores[i].pct) g.scores[i]=s; });
   return kvSet("group:"+g.id,g).then(function(){ toast("👥 Challenge “"+g.title+"” added ("+g.scores.length+" scores)"); return g; }); }); }
@@ -4945,7 +4945,7 @@ TOOLS.push({name:"change_setting",description:"Change any of her app settings (n
 INSTR+="\n- FULL ACCESS: you can do anything in ProfRev that she can. For tests from the real BCQ bank (e.g. 'test me on Foundation micro vaccines, 30 questions, exam mode') call bcq_bank_overview if you need topic names, then start_bcq_test. Use read_note to read any topic note, read_screen to see what is on screen, and screen_controls + press_control to press any button, chip or tab, choose dropdowns or type into boxes. open_route opens any page; change_setting changes settings. Never say you cannot do something in the app: find the control and do it.";
 
 /* ---------- ✨ Make study material from My notes: pick a page or notebook, choose what to make, Rev builds it (no copy-paste) ---------- */
-var FN_SITE=(typeof MOD!=="undefined"&&MOD.foundation)?"prof":(/aero/i.test(document.title)?"aero":"school");
+var FN_SITE=(typeof MOD!=="undefined"&&MOD.foundation)?"prof":(/aero/i.test(document.title)?"aero":(/islamiyat/i.test(document.title)?"isl":"school"));
 var FN_KINDS={
   prof:[["bcq","📝 BCQs","Write {n} BCQs (single best answer, JSMU style; include clinical cases where they fit, e.g. diagnosis from morphology, drug choice and adverse effects, organism identification, best public-health action), each with an explanation for every option and a difficulty. Use create_mcqs so they are saved to my BCQ bank."],
         ["cards","🗂️ Flashcards","Make {n} flashcards (mix of Concept, Case and Compare) and save them with create_flashcards."],
