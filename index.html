@@ -698,7 +698,7 @@ function linkGloss(root){
   var walker=document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:function(n){
     if(!n.nodeValue || n.nodeValue.length<2) return NodeFilter.FILTER_REJECT;
     if(n.parentNode&&n.parentNode.closest&&n.parentNode.closest("h1,h2,h3,h4,h5,h6,b,strong,th,button,summary")) return NodeFilter.FILTER_REJECT;
-    var p=n.parentNode; if(!p || p.closest && p.closest(".g,button,select,textarea,input,kbd,.nogl,label,.opt .k,code")) return NodeFilter.FILTER_REJECT;
+    var p=n.parentNode; if(!p || p.closest && p.closest(".g,button,select,textarea,input,kbd,.nogl,label,.opt .k,code,svg,pre")) return NodeFilter.FILTER_REJECT;
     return NodeFilter.FILTER_ACCEPT; }});
   var nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
   nodes.forEach(function(node){
