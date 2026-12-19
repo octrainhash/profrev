@@ -727,11 +727,11 @@ function placeTip(el){
 }
 function showGlossTip(el){
   var g=GLOSS[+el.dataset.g]; if(!g) return;
-  tipFor=el;
+  tipFor=el; tip.style.pointerEvents="";
   tip.innerHTML="<b>"+esc(g.t)+"</b>"+esc(g.d)+'<div class="tipact"><button class="btn sm ghost" data-tipact="ai" data-term="'+esc(g.t)+'">✨ Explain more</button><button class="btn sm ghost" data-tipact="gloss" data-term="'+esc(g.t)+'">📖 Glossary</button></div>';
   placeTip(el);
 }
-function showTextTip(el){ tipFor=el; tip.innerHTML=esc(el.dataset.tip); placeTip(el); }
+function showTextTip(el){ tipFor=el; tip.style.pointerEvents="none"; tip.innerHTML=esc(el.dataset.tip); placeTip(el); }
 function hideTip(){ clearTimeout(tipTimer); tip.classList.remove("show"); tipFor=null; }
 document.addEventListener("pointerover",function(e){
   if(e.pointerType && e.pointerType!=="mouse") return;
@@ -773,7 +773,7 @@ document.addEventListener("selectionchange",function(){
     var gi=glossIndex(txt);
     if(typeof SELBAR!=="undefined" && SELBAR && !SELBAR.hidden) return;
     tip.innerHTML=(gi>=0?"<b>"+esc(GLOSS[gi].t)+"</b>"+esc(GLOSS[gi].d):"<b>"+esc(txt)+"</b>Want this explained?")+'<div class="tipact"><button class="btn sm" data-tipact="word" data-term="'+esc(txt)+'">✨ Explain "'+esc(txt.length>24?txt.slice(0,24)+"…":txt)+'"</button></div>';
-    tipFor={isConnected:true};
+    tipFor={isConnected:true}; tip.style.pointerEvents="";
     tip.classList.add("show");
     var tw=tip.offsetWidth, th=tip.offsetHeight;
     tip.style.left=Math.min(Math.max(8,r.left+r.width/2-tw/2),innerWidth-tw-8)+"px";
@@ -5065,7 +5065,7 @@ window.__hippo={addFiles:addFiles,files:function(){ return FILES; },render:rende
   }
   document.addEventListener("pointerover",function(e){
     if(e.pointerType && e.pointerType!=="mouse") return;
-    var el=e.target.closest && e.target.closest(SEL); if(!el || el.closest("[data-tip]") || el.dataset.autotip) return;
+    var el=e.target.closest && e.target.closest(SEL); if(!el || el.closest("[data-tip]") || el.dataset.autotip || el.closest("#wzSay,#wzMenu,#wzPic,#cozyWiz,#selbar")) return;
     el.dataset.autotip="1"; var t=""; try{ t=tipFor(el); }catch(x){}
     if(t) el.setAttribute("data-tip",t);
   },true);
