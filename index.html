@@ -797,6 +797,7 @@ function render(fromHash){
   var n=ROUTE.name, p=ROUTE.parts;
   try{
     if(n==="m" && MOD[p[0]] && SUBJ[p[1]]) viewSubject(p[0],p[1],p[2]||"cards");
+    else if(n==="m" && MOD[p[0]]){ var fs=ORDER.filter(function(s){ var ms=MOD[p[0]].subjects; return SUBJ[s] && (!ms || ms[s]); })[0]||ORDER[0]; location.replace("#m-"+p[0]+"-"+fs+"-"+(p[1]&&!SUBJ[p[1]]?p[1]:"cards")); return; }
     else if(n==="atlas" && SUBJ[p[0]]) viewAtlas(p[0]);
     else if(n==="studio") viewStudio(p);
     else if(n==="study") (p[0]==="run"?viewStudyRun():viewStudyBuilder());
