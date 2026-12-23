@@ -462,6 +462,7 @@ body.lang-ar{font-family:"Noto Sans Arabic","Segoe UI",var(--body,system-ui),san
 .sticklet{box-shadow:5px 5px 0 -1px color-mix(in srgb,var(--st) 85%,#000 15%),10px 10px 0 -2px color-mix(in srgb,var(--st) 70%,#000 30%),0 12px 30px #0003!important}
 .sk-bar{display:flex;align-items:center;gap:4px;padding:0 6px 4px;font-size:.8rem}.sk-bar button{border:0;background:#0000000f;border-radius:8px;padding:2px 9px;cursor:pointer;color:inherit;font-size:.95rem}.sk-bar button:hover{background:#00000022}
 .sk-pop{position:absolute;top:34px;right:6px;z-index:5;display:grid;gap:4px;padding:10px;border-radius:14px;width:250px;max-height:300px;overflow:auto;color:var(--ink)}.sk-pop button{text-align:left;border:0;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:10px;padding:7px 10px;cursor:pointer;color:inherit;font-size:.85rem}.sk-pop button:hover{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.olpic{margin:12px 0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}.olpic-fig{margin:0;padding:8px;border-radius:14px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,transparent)}.olpic-fig img,.olpic-fig svg{width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:10px;background:#fff}.olpic-app svg{background:transparent}.olpic-fig figcaption{font-size:.78rem;opacity:.75;margin-top:6px;overflow-wrap:anywhere}
 .mn-selbar,.nb-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;border-radius:16px;margin-bottom:10px;position:sticky;top:8px;z-index:20}.mn-ck{width:20px;height:20px;margin-right:6px;flex:none;accent-color:var(--accent)}
 .gd{border-bottom:1px solid var(--line);padding:10px 0}.gd>summary{cursor:pointer;font-size:1.05rem}.gd ul{margin:8px 0 2px;padding-left:20px;display:grid;gap:6px;line-height:1.55}
 .exitf{position:sticky;top:0;float:right;z-index:2}
@@ -4347,8 +4348,10 @@ function diagParse(raw){ raw=String(raw||"").trim().replace(/^```[a-z]*\s*/i,"")
   return null; }
 function diagSplit(text){ var specs=[]; text=diagFence(text).replace(/```[ \t]*(diagram|json|javascript|js)?[ \t]*\n([\s\S]*?)```/gi,function(a,lang,j){ if(!/^diagram$/i.test(lang||"")&&!(/"items"\s*:/.test(j)&&/"t"\s*:/.test(j))) return a; specs.push(j.trim()); return "\n\n@@DIAG"+(specs.length-1)+"@@\n\n"; }); text=text.replace(/```\s*diagram\s*\n[\s\S]*$/i,"\n\n✏️ Rev is drawing a diagram…\n"); return {text:text,specs:specs}; }
 function diagJoin(html,specs){ return specs.length?html.replace(/(?:<p>\s*)?@@DIAG(\d+)@@(?:\s*<\/p>)?/g,function(a,i){ return '<div class="livediag" data-spec="'+encodeURIComponent(specs[+i]||"")+'"></div>'; }):html; }
-(function(){ var m0=md; md=function(t){ var s=diagSplit(t); return diagJoin(m0(s.text),s.specs); };
-  var f0=mdFull; mdFull=function(t){ var s=diagSplit(t); return diagJoin(f0(s.text),s.specs); }; })();
+function picSplit(t){ var qs=[]; t=String(t||"").replace(/```[ \t]*(picture|image|photo)[ \t]*\n([\s\S]*?)```/gi,function(a,l,q){ qs.push(q.trim().split("\n")[0].slice(0,120)); return "\n\n@@PIC"+(qs.length-1)+"@@\n\n"; }); return {text:t,qs:qs}; }
+function picJoin(html,qs){ return qs.length?html.replace(/(?:<p>\s*)?@@PIC(\d+)@@(?:\s*<\/p>)?/g,function(a,i){ return '<div class="olpic" data-q="'+esc(qs[+i]||"")+'"><p class="hint">🖼️ Finding a picture of '+esc(qs[+i]||"")+'…</p></div>'; }):html; }
+(function(){ var m0=md; md=function(t){ var p=picSplit(t), s=diagSplit(p.text); return picJoin(diagJoin(m0(s.text),s.specs),p.qs); };
+  var f0=mdFull; mdFull=function(t){ var p=picSplit(t), s=diagSplit(p.text); return picJoin(diagJoin(f0(s.text),s.specs),p.qs); }; })();
 
 function svgEl(n,a){ var e=document.createElementNS("http://www.w3.org/2000/svg",n); for(var k in a) if(a[k]!=null) e.setAttribute(k,a[k]); return e; }
 function wrapText(t,max){ var out=[]; String(t||"").split(/\n|\\n/).forEach(function(par){ var line=""; par.split(/\s+/).forEach(function(w){ if(!w) return; if(line&&(line+" "+w).length>max){ out.push(line); line=w; } else line=line?line+" "+w:w; }); out.push(line); }); return out.filter(function(x,i){ return x||i<out.length-1; }); }
@@ -4476,7 +4479,26 @@ function buildDiagram(holder){
   if(reduce){ showAll(); return; }
   if("IntersectionObserver" in window){ var io=new IntersectionObserver(function(en){ if(en[0].isIntersecting){ io.disconnect(); play(); } },{threshold:0.35}); io.observe(holder); } else play();
 }
-function initDiagrams(root){ (root||document).querySelectorAll(".livediag:not([data-ready])").forEach(function(h){ h.setAttribute("data-ready","1"); try{ buildDiagram(h); }catch(e){ h.textContent="(Diagram couldn't be drawn)"; } }); }
+/* ---------- pictures: ProfRev's own diagrams first, then free Wikimedia Commons images (with credits) ---------- */
+var PICCACHE={};
+function appPictures(q){ var ws=String(q||"").toLowerCase().split(/[^a-z0-9]+/).filter(function(w){ return w.length>2; }); if(!ws.length) return [];
+  var out=[]; (typeof NOTESDATA!=="undefined"?NOTESDATA:[]).forEach(function(n){ if(!/<svg/i.test(n.html)) return; var hay=(n.title+" "+n.html.replace(/<[^>]+>/g," ")).toLowerCase(), hits=ws.filter(function(w){ return hay.indexOf(w)>=0; }).length; if(hits>=Math.max(1,Math.ceil(ws.length*0.6))) (n.html.match(/<svg[\s\S]*?<\/svg>/gi)||[]).forEach(function(svg){ out.push({svg:svg,title:n.title,score:hits}); }); });
+  return out.sort(function(a,b){ return b.score-a.score; }).slice(0,2); }
+function commonsSearch(q,n){ if(PICCACHE[q]) return Promise.resolve(PICCACHE[q]);
+  var u="https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit="+(n||4)+"&gsrsearch="+encodeURIComponent(q+" filetype:bitmap|drawing")+"&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=900";
+  return fetch(u).then(function(r){ return r.json(); }).then(function(j){ var pages=j&&j.query&&j.query.pages?Object.keys(j.query.pages).map(function(k){ return j.query.pages[k]; }):[];
+    var out=pages.sort(function(a,b){ return (a.index||0)-(b.index||0); }).map(function(p){ var ii=p.imageinfo&&p.imageinfo[0]; if(!ii) return null; var m=ii.extmetadata||{}, strip=function(x){ return String(x&&x.value||"").replace(/<[^>]+>/g,"").trim(); };
+      return {src:ii.thumburl||ii.url,page:ii.descriptionurl,title:p.title.replace(/^File:/,"").replace(/\.[a-z0-9]+$/i,""),author:strip(m.Artist).slice(0,60),license:strip(m.LicenseShortName)}; }).filter(Boolean);
+    PICCACHE[q]=out; return out; }); }
+function picFigure(p){ return '<figure class="olpic-fig"><a href="'+esc(p.page)+'" target="_blank" rel="noopener"><img src="'+esc(p.src)+'" alt="'+esc(p.title)+'" loading="lazy"></a><figcaption>'+esc(p.title)+(p.author?' · '+esc(p.author):'')+(p.license?' · '+esc(p.license):'')+' · Wikimedia Commons</figcaption></figure>'; }
+function initPictures(root){ (root||document).querySelectorAll(".olpic:not([data-ready])").forEach(function(h){ h.setAttribute("data-ready","1"); var q=h.dataset.q, mine=appPictures(q);
+  if(mine.length){ h.innerHTML=mine.map(function(m){ return '<figure class="olpic-fig olpic-app">'+m.svg+'<figcaption>From ProfRev notes: '+esc(m.title)+'</figcaption></figure>'; }).join(""); }
+  if(!navigator.onLine){ if(!mine.length) h.innerHTML='<p class="hint">🖼️ Connect to the internet to see pictures of '+esc(q)+'.</p>'; return; }
+  commonsSearch(q,mine.length?1:2).then(function(list){ var html=list.slice(0,mine.length?1:2).map(picFigure).join(""); if(!html&&!mine.length) html='<p class="hint">🖼️ No free picture found for '+esc(q)+'.</p>'; h.innerHTML=(mine.length?h.innerHTML:"")+html; })
+  .catch(function(){ if(!mine.length) h.innerHTML='<p class="hint">🖼️ Pictures could not load right now.</p>'; }); }); }
+TOOLS.push({name:"find_picture",description:"Find real pictures for the student: diagrams from ProfRev's own notes first, then free images from Wikimedia Commons (with author and license). Use for real specimens, histology, organisms, X-rays, instruments, plants or textbook-style diagrams. Returns picture details; then show them by writing a ```picture block with the same query in your reply.",inputSchema:{type:"object",properties:{query:{type:"string"}},required:["query"]},
+  execute:function(i){ var mine=appPictures(i.query).map(function(m){ return {from:"ProfRev notes",title:m.title}; }); return commonsSearch(i.query,4).then(function(l){ return {in_app:mine,online:l.map(function(p){ return {title:p.title,author:p.author,license:p.license}; }),how_to_show:"write ```picture\n"+i.query+"\n``` in your reply"}; }).catch(function(){ return {in_app:mine,online:[],note:"offline or Wikimedia unavailable"}; }); }});
+function initDiagrams(root){ initPictures(root);  (root||document).querySelectorAll(".livediag:not([data-ready])").forEach(function(h){ h.setAttribute("data-ready","1"); try{ buildDiagram(h); }catch(e){ h.textContent="(Diagram couldn't be drawn)"; } }); }
 new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ if(ms[i].addedNodes.length){ initDiagrams(); return; } } }).observe(document.body,{childList:true,subtree:true});
 /* teach Rev to draw: chat, Teach me and notes */
 (function(){ var i0=instr; instr=function(){ return i0()+DIAG_RULE; }; var t0=teachSystem; teachSystem=function(t){ return t0(t)+DIAG_RULE; }; })();
@@ -4838,7 +4860,8 @@ var GUIDE=[
   "🔤 Read handwriting: Rev types out your handwriting and pictures underneath, leaving the original exactly as it is.",
   "📥 Import from any notes app (Apple Notes, GoodNotes, Notion, OneNote, Evernote, Keep and more). See <b>How to export from your notes app</b> on the My notes page for every device.",
   "⬇️ Save to files: as a web page (keeps drawings), picture, text or PDF.",
-  "📚 <b>Notebooks</b>: ☑️ Select pages → Bind into a notebook, then flip pages with ‹ Prev / Next ›, ＋ Page to add one. 🔗 Merge joins pages into one (your originals are kept)."]],
+  "📚 <b>Notebooks</b>: ☑️ Select pages → Bind into a notebook, then flip pages with ‹ Prev / Next ›, ＋ Page to add one. 🔗 Merge joins pages into one (your originals are kept).",
+  "✨ <b>Make from my notes</b>: tick notebooks or pages (or tap ✨ Make from this inside one) and Rev turns them into BCQs, flashcards, viva questions, OSPE stations, SEQs or a summary note, without any copying and pasting."]],
  ["🗒️","Sticky notes and sticklets",["🗒️ (top bar, or the Sticky button on any page) adds a sticky. It stays <b>exactly where you put it</b> on that page: a note, flashcard, table, notebook page, anything. Click on it any time to keep typing.", "📎 means stuck to this page; tap it to switch to 📌 floating on every page (and back).", "Drag the ⠿ grip to move; drag the corner to resize; 🎨 color; – minimize; ⛶ full screen (🗗 or Esc for small again); ✕ delete.", "<b>🖊️ Tools circle</b> (top bar): tap it to open every drawing tool (pen, pencil, marker, highlighter, eraser, ruler, dashed line, arrow, box, circle, text), any color and size, fill, snap, undo and redo. It draws on whatever you last tapped: a sticky, a note page or a My notes page. Tap ✕ to fold it back into the circle.", "<b>⌨️ Typing styles</b>: in the tools circle tap ⌨️ Type, then choose a text color, size, <b>B</b> / <i>I</i> / <u>U</u>, highlight or plain. It applies to the text you select in a sticky (or to what you type next).", "<b>🎨 Color key</b>: give each color a meaning (e.g. red = emergency, green = drug of choice). The key stays pinned in the top-right corner so you always remember what your colors mean; hide or edit it from the tools circle.", "<b>🗂️ Sticklets</b>: stack several stickies into one and flip through them with ‹ ›. ＋ adds a page, ⤴ takes one out, and 🗂️ lets you add another sticky to the stack or split it back up."]],
  ["🪟","Floating windows: ProfScope, videos and pins",[
   "🔬 <b>ProfScope</b> is the built-in browser: search Google or open Wikipedia, PubMed, Radiopaedia and more without leaving ProfRev. If a site stays blank, it doesn't allow being shown inside apps: tap ↗ to open it in your normal browser.",
@@ -5024,6 +5047,24 @@ TOOLS.push({name:"read_my_notes",description:"Read the student's OWN notes from 
     if(!g) return {error:"No notebook or page with that name. Call read_my_notes without a name to list them."};
     var T=fnText(g.pages), off=+(i.offset||0); return {title:g.title,notebook:g.book,pages:g.pages.length,handwriting_only_pages:T.inkOnly,text:T.text.slice(off,off+12000),next_offset:off+12000<T.text.length?off+12000:null}; }); }});
 INSTR+="\n- HER OWN NOTES: when she asks you to make BCQs/MCQs, flashcards, viva, OSPE, exam questions or a summary from her notes or a notebook (by name), call read_my_notes (no name lists them), then build it with the usual tools. She can also tap ✨ Make from my notes in My notes.";
+
+/* read any online document (official mark scheme, question paper, examiner report, syllabus PDF, web page) with Gemini */
+function raReadDoc(url,task){ var i={url:url,task:task}; var u=String(i.url||""); if(!/^https?:\/\//.test(u)) return {error:"Give a full https link"};
+    if(!S.gemKey) return {error:"Reading documents needs the Gemini key. Offer to open the link instead (open_link)."};
+    var ask="Task: "+(i.task||"Summarize it")+"\nAnswer only from the document. Paraphrase rather than copying long passages; you may quote marking points briefly. If the document is missing, empty or an error page, reply exactly NOT_AVAILABLE.";
+    var txt=function(j){ return ((((j.candidates||[])[0]||{}).content||{}).parts||[]).map(function(p){ return p.text||""; }).join("").trim(); };
+    var viaFile=function(){ return geminiNative({contents:[{role:"user",parts:[{file_data:{mime_type:"application/pdf",file_uri:u}},{text:ask}]}]}); };
+    var viaUrl=function(){ return geminiNative({contents:[{role:"user",parts:[{text:"Open and read this document: "+u+"\n"+ask}]}],tools:[{url_context:{}}]}); };
+    var first=/\.pdf(\?|$)/i.test(u)?viaFile:viaUrl, second=first===viaFile?viaUrl:viaFile;
+    var done=function(t){ if(!t||/^NOT_AVAILABLE/.test(t)) return null; return {url:u,result:t.slice(0,12000)}; };
+    return first().then(function(j){ return done(txt(j)); },function(){ return null; }).then(function(r){ if(r) return r;
+      return second().then(function(j){ return done(txt(j))||{error:"This document could not be opened (the link may be wrong or need a login). Offer to open it with open_link."}; },function(e){ return {error:"Could not read it: "+String(e&&e.message||e)+". Offer to open it with open_link."}; }); }); }
+TOOLS.push({name:"read_document_link",description:"READ an online document such as a guideline (WHO, GINA, CDC), an official past-paper or syllabus PDF, or any web page, and return what the task asks: e.g. 'summarize section 3', 'list the questions on this paper'. Needs the Gemini key.",
+  inputSchema:{type:"object",properties:{url:{type:"string"},task:{type:"string"}},required:["url","task"]},
+  execute:function(i){ return raReadDoc(i.url,i.task); }});
+TOOLS.push({name:"open_link",description:"Open any link for the student: inside=true shows it in StudyScope (the in-app browser window); otherwise it opens in a new browser tab (best for PDFs such as mark schemes).",inputSchema:{type:"object",properties:{url:{type:"string"},inside:{type:"boolean"}},required:["url"]},
+  execute:function(i){ var u=String(i.url||""); if(!/^https?:\/\//.test(u)) return {error:"Give a full https link"}; if(i.inside&&typeof openBrowser==="function"){ openBrowser(u); return {opened_inside:u}; }
+    var w=null; try{ w=window.open(u,"_blank","noopener"); }catch(e){} if(!w){ var a=document.createElement("a"); a.href=u; a.target="_blank"; a.rel="noopener"; document.body.appendChild(a); a.click(); a.remove(); } return {opened:u}; }});
 
 /* ---------- start ---------- */
 applyTheme();
