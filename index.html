@@ -3917,7 +3917,7 @@ viewSavedHub=function(){
     h+='<details class="svsec"><summary><b>🧹 Clear other things</b></summary><div class="svlist" style="display:grid;gap:10px">'+
       [["chat","💬 Chat with Rev",AI.msgs.length+" messages"],["plan","🗓️ Study plan","Ticks and settings go back to default"],["progress","📈 Progress","Flashcard memory, streak, mistakes and read marks (your notes and cards stay)"],["jobs","✨ Rev's job queue","Cancels jobs that haven't run yet"]].map(function(x){ return '<div class="row"><span><b>'+x[1]+'</b><br><small class="hint">'+x[2]+'</small></span><span class="spacer"></span>'+allBtn(x[0],"Clear")+'</div>'; }).join("")+
       '<hr style="border:none;border-top:1px solid var(--line);width:100%"><div class="row"><span><b>⚠️ Erase everything</b><br><small class="hint">Deletes all your notes, cards, drawings, files, results and settings on this device and starts fresh. Back up first if you might want them.</small></span><span class="spacer"></span><button type="button" class="btn sm warn" data-mreset>Erase everything</button></div></div></details>';
-    $("#sv-body").innerHTML=h;
+    if(!$("#sv-body")) return; $("#sv-body").innerHTML=h;
     $("#sv-body").querySelectorAll('.nrow[data-pin]').forEach(function(b){ b.addEventListener("click",function(){ toast("Pinned stickies show on every page"); }); });
   });
 };
