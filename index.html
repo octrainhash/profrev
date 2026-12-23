@@ -327,7 +327,7 @@ mark{background:color-mix(in srgb,var(--accent-2) 35%,transparent);color:inherit
 .nhtml .admonition-title{font-weight:800;margin:0 0 4px}
 .nhtml .admonition.warning{--c:var(--warn)}.nhtml .admonition.danger{--c:var(--bad)}.nhtml .admonition.tip{--c:var(--good)}
 .nhtml blockquote{margin:1em 0;padding:8px 14px;border-inline-start:4px solid var(--line);color:var(--muted)}
-.nhtml code{background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:5px;padding:1px 5px}
+.nhtml code{background:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:5px;padding:1px 5px}.nhtml pre{direction:ltr;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2;background:color-mix(in srgb,var(--ink) 6%,transparent);border-radius:12px;padding:12px 14px;margin:10px 0;font-size:.88em;line-height:1.55}.nhtml pre code{background:none;padding:0;border-radius:0;font-size:inherit}.ptopic{padding:16px 18px;display:grid;gap:12px;margin:0}.ptopic .row{gap:8px;flex-wrap:wrap}.ptopic small{opacity:.75;font-weight:600}
 mark.hl-pre{background:color-mix(in srgb,#ffd43b 45%,transparent);color:inherit;border-radius:3px;padding:0 2px}
 mark.uh{color:inherit;border-radius:3px;cursor:pointer}
 .hl-yellow{background:#ffe066b0}.hl-green{background:#8ce99ab0}.hl-pink{background:#fcc2d7c0}.hl-blue{background:#a5d8ffc0}
@@ -1157,7 +1157,7 @@ function viewQuizRun(){
       return '<button type="button" class="'+cls+'" data-act="pick" data-i="'+i+'"'+(reveal?" disabled":"")+'><span class="k">'+"ABCDE"[i]+'</span><span>'+inline(o)+(reveal?'<div class="why">'+inline(q.why[i])+'</div>':'')+'</span></button>'; }).join("")+'</div>'+
     '<div class="row"><button type="button" class="btn sm ghost" data-act="qprev"'+(QZ.idx===0?" disabled":"")+'>← Back</button>'+
     (QZ.idx<QZ.items.length-1?'<button type="button" class="btn sm" data-act="qnext"'+(QZ.mode==="practice"&&pick<0?" disabled":"")+'>Next →</button>':'<button type="button" class="btn sm" data-act="qfinish">Finish ✓</button>')+
-    '<span class="spacer"></span>'+(reveal?'<button type="button" class="btn sm ghost" data-act="ai-q" data-tip="Ask the AI tutor to go deeper on this question">✨ Explain more</button>':'')+'<span class="count">'+answered+' answered</span></div><p class="hint">Keys: <kbd>A</kbd>–<kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to answer · <kbd>→</kbd> next</p></section>';
+    '<span class="spacer"></span>'+(reveal?ptRead(q):'')+(reveal?'<button type="button" class="btn sm ghost" data-act="ai-q" data-tip="Ask the AI tutor to go deeper on this question">✨ Explain more</button>':'')+'<span class="count">'+answered+' answered</span></div><p class="hint">Keys: <kbd>A</kbd>–<kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to answer · <kbd>→</kbd> next</p></section>';
   app.innerHTML=h;
 }
 function finishQuiz(){
@@ -1169,12 +1169,39 @@ function finishQuiz(){
   if(c/QZ.items.length>=0.8) confetti();
   if(ROUTE.name==="quiz") render(); else go("quiz-run");
 }
+/* PRACTOPIC: practice one topic straight from its note, and find the note again after a quiz */
+function ptBase(n){ return String(n.title||"").replace(/: (the basics|in depth|questions and answers|references to quote|evidence to quote|revision notes|step by step|key [^:]{3,60}|practice[^:]{0,60})$/i,"").trim(); }
+var PTN=null;
+function ptNotes(){ if(PTN&&PTN.n===Object.keys(NBYID).length) return PTN; PTN={n:Object.keys(NBYID).length,m:{}}; Object.keys(NBYID).forEach(function(id){ var n=NBYID[id], k=n.mod+"|"+n.subj+"|"+ptBase(n).toLowerCase(); if(!PTN.m[k]||/: in depth$/.test(n.title)) PTN.m[k]=n; }); return PTN; }
+function ptNoteFor(mod,subj,topic){ var M=ptNotes().m, t=String(topic||"").toLowerCase(); if(!t) return null; for(var i=0;i<4;i++){ var n=M[mod+"|"+subj+"|"+t]; if(n) return n; var j=t.lastIndexOf(":"); if(j<1) break; t=t.slice(0,j).trim(); } return null; }
+function ptHit(b,t){ t=String(t||""); if(t===b) return 2; return t.indexOf(b+" › ")===0||t.indexOf(b+":")===0?1:0; }
+function ptPick(list,b){ var x=list.filter(function(o){ return ptHit(b,o.topic); }); if(!x.length&&b.indexOf(":")>0){ var p=b.slice(0,b.lastIndexOf(":")).trim(); x=list.filter(function(o){ return ptHit(p,o.topic); }); } return x; }
+function ptItems(n){ var b=ptBase(n), S1=function(o){ return o.mod===n.mod&&o.subj===n.subj; }, r={q:[],c:[],x:[]};
+  try{ r.q=ptPick(bankFor([n.mod],[n.subj]),b); }catch(e){}
+  try{ r.c=ptPick(CARDS.filter(S1),b); }catch(e){}
+  try{ if(typeof EXQ!=="undefined") r.x=ptPick(EXQ.filter(S1),b); }catch(e){}
+  return r; }
+function ptPanel(n){ var r=ptItems(n); if(!r.q.length&&!r.c.length&&!r.x.length) return "";
+  var B=function(k,ic,t,c,tip){ return c?'<button type="button" class="btn'+(k==="q"?"":" ghost")+'" data-pt="'+k+'" data-tip="'+tip+'">'+ic+" "+t+' <small>('+c+')</small></button>':''; };
+  return '<section class="glass ptopic"><div><b>🎯 Now practice this topic</b><div class="hint">Five minutes of questions right after reading is what makes it stay.</div></div><div class="row">'+B("q","❓",r.q.length>15?"15 questions":"Questions",r.q.length,"Multiple-choice questions on this topic only, with explanations")+B("c","🃏","Flashcards",r.c.length,"The flashcards of this topic")+B("x","✍️","Exam questions",r.x.length,"Written exam questions on this topic, with mark schemes")+'<button type="button" class="btn ghost" data-pt="ai" data-tip="Rev asks you questions one at a time and marks your answers">✨ Rev quizzes me</button></div></section>'; }
+function ptGo(k,n){ var r=ptItems(n), b=ptBase(n); var nice=b.split(" › ").pop();
+  if(k==="q") startQuiz(shuffle(r.q.slice()).slice(0,15).map(bankItem),"🎯 "+nice,"practice");
+  else if(k==="c"){ var ids=r.c.map(function(c){ return c.id; }), nw=ids.filter(function(i){ return !isKnown(i); }); startStudy(shuffle(nw.length>=5?nw:ids).slice(0,30),"🎯 "+nice); }
+  else if(k==="x") startOspe(shuffle(r.x.map(function(o){ return o.id; })).slice(0,8),false);
+  else noteAct("rev"); }
+document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("[data-pt]"); if(!b) return; var n=NREAD&&NBYID[NREAD.id]; if(n){ e.preventDefault(); ptGo(b.dataset.pt,n); } });
+function ptReview(items,picks){ var T={}, L=[]; items.forEach(function(q,i){ if(picks[i]===q.correct||!q.mod) return; var n=ptNoteFor(q.mod,q.subj,q.topic); if(!n) return; if(!T[n.id]){ T[n.id]={n:n,c:0}; L.push(T[n.id]); } T[n.id].c++; });
+  if(!L.length) return ""; L.sort(function(a,b){ return b.c-a.c; });
+  return '<section class="glass ptopic"><div><b>📖 Read these again</b><div class="hint">The notes behind the questions you missed.</div></div><div class="row">'+L.slice(0,8).map(function(o){ return '<button type="button" class="btn sm ghost" dir="auto" data-go="note-'+o.n.id+'">'+esc(ptBase(o.n).split(" › ").pop())+' <small>('+o.c+' wrong)</small></button>'; }).join("")+'</div></section>'; }
+function ptRead(q){ var n=q&&q.mod&&ptNoteFor(q.mod,q.subj,q.topic); return n?'<button type="button" class="btn sm ghost" data-go="note-'+n.id+'" data-tip="Open the note on this topic. Your quiz waits for you.">📖 Read the note</button>':""; }
+/* END PRACTOPIC */
 function viewQuizResults(){
   var pct=Math.round(100*QZ.correct/QZ.items.length);
   var msg=pct>=90?"Outstanding"+nm(", ")+"! Distinction territory. 🏆":pct>=75?"Great work! Keep sharpening the edges. 💪":pct>=50?"Solid base. Review the explanations below. 📚":"Every wrong answer here is one you'll get right in the exam. 🌱";
   var byD={}; QZ.items.forEach(function(q,i){ var d=q.difficulty; byD[d]=byD[d]||[0,0]; byD[d][1]++; if(QZ.picks[i]===q.correct) byD[d][0]++; });
   var h='<section class="hero glass" style="text-align:center;justify-items:center"><div class="score">'+pct+'%</div><h2>'+QZ.correct+' / '+QZ.items.length+' correct</h2><p>'+esc(msg)+'</p><div class="pillrow" style="justify-content:center">'+Object.keys(byD).map(function(d){ return '<span class="pill"><span class="diff '+d+'">'+d+'</span> '+byD[d][0]+'/'+byD[d][1]+'</span>'; }).join("")+'<span class="pill">⏱ '+fmtT(QZ.secs)+'</span></div>'+
     '<div class="row" style="justify-content:center"><button type="button" class="btn" data-act="retry-wrong"'+(QZ.correct===QZ.items.length?" disabled":"")+'>Retry wrong ones</button><button type="button" class="btn ghost" data-act="retry-all">Retry all</button><button type="button" class="btn ghost" data-go="quiz">New quiz</button></div></section>';
+  h+=ptReview(QZ.items,QZ.picks);
   h+='<div class="sec-h"><h2>Review every question</h2></div>';
   QZ.items.forEach(function(q,i){ var p=QZ.picks[i], ok=p===q.correct;
     h+='<section class="glass c-'+(q.subj||"all")+'" style="padding:18px;display:grid;gap:10px"><div class="row"><b>'+(ok?"✅":"❌")+' Q'+(i+1)+'</b><span class="diff '+q.difficulty+'">'+q.difficulty+'</span><span class="hint">'+esc(q.topic||"")+'</span></div><div class="q" style="font-size:1.02rem">'+md(q.stem).replace(/<p>&gt; (.*?)<\/p>/g,'<blockquote style="margin:0;padding:8px 12px;border-left:4px solid var(--c);border-radius:8px">$1</blockquote>')+'</div>'+
@@ -2200,6 +2227,7 @@ function viewNote(id){
     inkBar("note-ink")+
     (toc.length>2?'<details class="glass ntoc"><summary>On this page ('+toc.length+')</summary><ol>'+toc.map(function(t,k){ return '<li><a href="#" data-toc="'+k+'">'+esc(t)+'</a></li>'; }).join("")+'</ol></details>':'')+
     '<article class="glass notebody" id="notebody"><div class="eyebrow">'+md.icon+' '+esc(md.name)+' · '+SUBJ[n.subj].name+'</div><h1>'+esc(n.title)+'</h1>'+(n.sub?'<p class="lead">'+esc(n.sub)+'</p>':'')+'<div class="nhtml" id="nhtml">'+emojiHeads(n.html)+'</div></article>'+
+    ptPanel(n)+
     '<div class="row" style="justify-content:space-between">'+(prev?'<button type="button" class="btn ghost" data-go="note-'+prev.id+'">← '+esc(prev.title)+'</button>':'<span></span>')+(next?'<button type="button" class="btn" data-go="note-'+next.id+'">'+esc(next.title)+' →</button>':'')+'</div></div>';
   var body=$("#notebody"), box=$("#nhtml");
   app.querySelector(".notebar").addEventListener("click",function(e){ var b=e.target.closest("[data-nact]"); if(b) noteAct(b.dataset.nact,b); });
@@ -4833,6 +4861,7 @@ var GUIDE=[
  ["📒","Reading notes",[
   "Notes → pick a module → pick a subject. Topics are in the same order as your JSMU study guide.",
   "Every note gives the full topic with tables, and most end with 🔎 deeper sections: how the mechanism explains the signs, side-by-side comparisons, a <b>worked case</b> and the <b>traps</b> examiners like.",
+  "Under every note: <b>🎯 Now practice this topic</b>: multiple-choice questions, flashcards and exam questions on exactly this topic, no internet needed. After a quiz, 📖 <b>Read these again</b> opens the notes behind the questions you missed.",
   "In a note, the toolbar gives you: ✏️ Pen (write or draw on the note), 🗒️ Sticky, 🔊 Listen (Rev reads it aloud), A− / A+ (text size), ✨ Quiz me (BCQs on this note), 🎓 Teach me, 🌐 Translate, ✅ Mark read, 📌 Pin and ⛶ Focus.",
   "<b>Highlight</b>: select any text and choose a color. Tap a highlight twice to remove it.",
   "<b>⛶ Focus</b> fills the screen with just the note. Press Esc or 🗗 Back to normal to leave.",
