@@ -1018,6 +1018,24 @@ function bindTableFilter(pane){
 
 /* ---------- atlases ---------- */
 var ATQ="", ATMOD="";
+var ATN={}, ATOB=null;
+function atlasN(s){ return ATN[s+"|"+ATMOD+"|"+ATQ]||12; }
+function atlasPick(ts,q){ q=(q||"").trim().toLowerCase(); if(!q) return ts;
+  return ts.map(function(t){ var r=t.rows.filter(function(x){ return x.join(" ").replace(/\*\*/g,"").toLowerCase().indexOf(q)>=0; }); return r.length===t.rows.length?t:r.length?Object.assign({},t,{rows:r}):null; }).filter(Boolean); }
+function atlasFirst(ts,s){ var L=atlasPick(ts,ATQ); return L.length?L.slice(0,atlasN(s)):ts.slice(0,1); }
+function bindAtlas(pane,ts,s){
+  var inp=$("#t-filter",pane); if(ATOB){ ATOB.disconnect(); ATOB=null; } if(!inp) return;
+  var all=0; ts.forEach(function(t){ all+=t.rows.length; });
+  var L=atlasPick(ts,ATQ), shown=0, end=document.createElement("div"), tm;
+  end.className="hint"; end.style.cssText="text-align:center;padding:14px"; pane.appendChild(end);
+  function status(){ var n=0; L.forEach(function(t){ n+=t.rows.length; }); var c=$("#t-count",pane); if(c) c.textContent=ATQ.trim()?n+" of "+all+" rows":all+" rows";
+    end.textContent=shown<L.length?"Showing "+shown+" of "+L.length+" sheets. Scroll for more.":(L.length?"":"No row matches. Try a shorter word."); }
+  function add(k){ var part=L.slice(shown,shown+k); if(!part.length) return; var x=tablesHTML(part,"",true), i=x.indexOf('<section class="tblock'); end.insertAdjacentHTML("beforebegin",x.slice(i)); shown+=part.length; ATN[s+"|"+ATMOD+"|"+ATQ]=shown; status(); }
+  if(!L.length) $$(".tblock",pane).forEach(function(e){ e.remove(); }); shown=Math.min(L.length,atlasN(s)); status();
+  inp.addEventListener("input",function(){ clearTimeout(tm); tm=setTimeout(function(){ ATQ=inp.value; L=atlasPick(ts,ATQ); $$(".tblock,.empty",pane).forEach(function(e){ e.remove(); }); shown=0; add(12); status(); },160); });
+  if(window.IntersectionObserver){ ATOB=new IntersectionObserver(function(e){ if(e[0].isIntersecting&&shown<L.length){ add(12); ATOB.unobserve(end); ATOB.observe(end); } },{rootMargin:"900px"}); ATOB.observe(end); }
+  else add(L.length);
+}
 function viewAtlas(s){
   var title={patho:"Morphology atlas",pharma:"Drug atlas",micro:"Organism atlas",forensic:"Forensic atlas",community:"Community atlas"}[s];
   var desc={patho:"Every pathology cheat sheet in one place: gross appearance, microscopy and the buzzword for each disease, plus pathology summary tables, across all six modules.",pharma:"Every drug table from all modules: class, drugs, mechanism, uses, adverse effects and exam pearls.",micro:"Every microbiology table: organisms, tests, media, stains, vaccines, parasites and viruses.",forensic:"Every forensic medicine table: poisons (MOA, fatal dose, antidote, PM findings), injuries, identification and laws.",community:"Every community medicine table: diseases (agent, transmission, prevention), vaccines, programs, indicators and formulas."}[s];
@@ -1027,8 +1045,8 @@ function viewAtlas(s){
   var rows=0; ts.forEach(function(t){ rows+=t.rows.length; });
   var h='<div class="c-'+s+'" style="display:grid;gap:16px"><section class="subhead glass"><div class="eyebrow">Cheat sheets</div><h1>'+SUBJ[s].icon+' '+title+'</h1><p class="hint" style="font-size:.95rem;margin:0">'+desc+'</p>'+
     '<div class="row"><button type="button" class="chip" data-act="atmod" data-m="" aria-pressed="'+(!ATMOD)+'">All modules</button>'+DATA.map(function(m){ return '<button type="button" class="chip" data-act="atmod" data-m="'+m.id+'" aria-pressed="'+(ATMOD===m.id)+'">'+m.icon+' '+esc(m.name)+'</button>'; }).join("")+'</div>'+
-    '<div class="count">'+plural(ts.length,"sheet")+' · '+rows+' rows</div></section><div id="pane" style="display:grid;gap:14px">'+tablesHTML(ts,ATQ,true)+'</div></div>';
-  app.innerHTML=h; bindTableFilter($("#pane"));
+    '<div class="count">'+plural(ts.length,"sheet")+' · '+rows+' rows</div></section><div id="pane" style="display:grid;gap:14px">'+tablesHTML(atlasFirst(ts,s),ATQ,true)+'</div></div>';
+  app.innerHTML=h; bindAtlas($("#pane"),ts,s);
 }
 
 /* ---------- quiz generation ---------- */
