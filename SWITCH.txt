@@ -1,4 +1,4 @@
-ON
+OFF
 
 # Change the first line to OFF to close this website, or back to ON to open it.
 # When it is OFF you can write a message for visitors on the line below it (without a #).
