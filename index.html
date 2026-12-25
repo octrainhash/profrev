@@ -6309,6 +6309,9 @@ return {things:thingsNow,thingsFind:thingsFind,thingsBit:thingsBit,thingsLine:th
 window.__nb=NBK;
 if(typeof HOST_BOX!=="function"&&/^notebooks?$/.test(parseHash().name)) setTimeout(function(){ render(); },0);
 /*<NB*/
+/*FBAI>*/
+INSTR+="\n- MY NOTES: On a My notes page the eraser also rubs out writing in imported pages and pictures, and the lasso moves, resizes, recolors, copies or deletes circled writing; “Pictures too” protects pictures and undo brings everything back. “Make from my notes” makes questions, cards and notes from notes and notebooks: a whole notebook, or only the pages chosen (for example 1-3, 7).";
+/*<FBAI*/
 window.__hippo={addFiles:addFiles,files:function(){ return FILES; },render:render,go:go,CARDS:CARDS,TABLES:TABLES,genQuiz:genQuiz,TOOLS:TOOLS,state:function(){ return {QZ:QZ,RUN:RUN,SV:SV,S:S}; }};
 })();
 
@@ -6467,7 +6470,7 @@ window.PRF_BP=1;
     {c:"Learn",s:G+'notes"]',d:1,o:1,t:"📒 Notes",x:"Full notes for every topic, with diagrams and tables. Select any words to highlight them, ask about them, pin a sticky note or make a card."},
     {c:"Learn",s:G+'teach"]',d:1,o:1,t:"🎓 Teach me",x:"Type a topic and Rev teaches it step by step, draws diagrams and checks that you understood."},
     {c:"Learn",s:G+'notebook"]',d:1,o:1,t:"📓 Notebooks",x:"Real pages to write, draw and type on. Pick a pen, or tap the tool again to put it away and type. ✋ Finger turns finger drawing on or off. Import PDFs, Word files and notes from other apps, and handwriting stays handwritten. Add notes, pictures, diagrams, graphs, a ruler and a compass. Not sure how? Tap ❓ How do I…"},
-    {c:"Learn",s:G+'mynotes"]',d:1,o:1,t:"✍️ My notes",x:"Type or draw your own notes, add photos, or bring notes in from other apps."},
+    {c:"Learn",s:G+'mynotes"]',d:1,o:1,t:"✍️ My notes",x:"Your own pages. Type, draw, add photos, or import notes from OneNote, Apple Notes, Google Keep, Notion and more. The 🧽 eraser and the ➰ lasso also work on writing in imported pages and pictures. ✨ Make from my notes turns your notes, a whole notebook or only the pages you choose into questions, flashcards and more."},
     {c:"Learn",s:G+'studio"]',d:1,o:1,t:"✨ Rev Studio",x:"Turn any topic, file or note of yours into cards, questions, summaries, tables and more."},
     {c:"Practice",s:G+'ospe"]',d:1,o:1,t:"🧪 OSPE practice",x:"Timed spots and stations with model answers, like the real OSPE."},
     {c:"Practice",s:G+'study"]',d:1,o:1,t:"🃏 Study session",x:"Flashcards at the right time: say how well you knew each one and the app brings it back just before you forget it."},
