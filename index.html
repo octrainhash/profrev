@@ -884,6 +884,8 @@ var GL = {ci:null, cs:null, lowmap:{}, exmap:{}};
   GL.ci = rx(ci,"gi"); GL.cs = rx(cs,"g");
 })();
 function glossIndex(word){ if(GL.exmap.hasOwnProperty(word)) return GL.exmap[word]; var l=word.toLowerCase(); return GL.lowmap.hasOwnProperty(l)?GL.lowmap[l]:-1; }
+/*WN>*/function whyNot(q,p){ return q.why&&q.options.some(function(o,j){ return j!==q.correct&&!String(q.why[j]||"").trim(); })?'<p style="margin:8px 0 0"><button type="button" class="chip" data-whynot="'+esc("Question: "+q.stem+"\nOptions: "+q.options.map(function(o,j){ return "ABCDE"[j]+") "+o; }).join("; ")+"\nCorrect answer: "+"ABCDE"[q.correct]+") "+q.options[q.correct]+(p>=0&&p!==q.correct?"\nI chose "+"ABCDE"[p]+".":"")+"\nExplain in one or two short sentences for each wrong option why it is wrong, and what mistake leads to it.")+'">✨ Why are the other options wrong?</button></p>':""; }
+document.addEventListener("click",function(e){ var b=e.target.closest&&e.target.closest("[data-whynot]"); if(b){ e.preventDefault(); openAI(); aiSend(b.dataset.whynot); } });/*<WN*/
 function linkGloss(root){
   if(!root) return;
   var walker=document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode:function(n){
@@ -1366,7 +1368,7 @@ function viewQuizRun(){
     '<div class="progress"><i style="width:'+Math.round(100*(QZ.idx+1)/QZ.items.length)+'%"></i></div>'+
     '<div class="q">'+md(q.stem).replace(/<p>&gt; (.*?)<\/p>/g,'<blockquote style="margin:0;padding:10px 14px;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 8%,transparent);border-radius:10px;font-family:var(--body);font-weight:600;font-size:1rem">$1</blockquote>')+'</div><div style="display:grid;gap:10px">'+
     q.options.map(function(o,i){ var cls="opt"; if(reveal){ if(i===q.correct) cls+=" right"; else if(i===pick) cls+=" wrong"; } else if(i===pick) cls+=" picked";
-      return '<button type="button" class="'+cls+'" data-act="pick" data-i="'+i+'"'+(reveal?" disabled":"")+'><span class="k">'+"ABCDE"[i]+'</span><span>'+inline(o)+(reveal?'<div class="why">'+inline(q.why[i])+'</div>':'')+'</span></button>'; }).join("")+'</div>'+
+      return '<button type="button" class="'+cls+'" data-act="pick" data-i="'+i+'"'+(reveal?" disabled":"")+'><span class="k">'+"ABCDE"[i]+'</span><span>'+inline(o)+(reveal?'<div class="why">'+inline(q.why[i])+'</div>':'')+'</span></button>'; }).join("")+'</div>'+(reveal?whyNot(q,pick):"")+
     '<div class="row"><button type="button" class="btn sm ghost" data-act="qprev"'+(QZ.idx===0?" disabled":"")+'>← Back</button>'+
     (QZ.idx<QZ.items.length-1?'<button type="button" class="btn sm" data-act="qnext"'+(QZ.mode==="practice"&&pick<0?" disabled":"")+'>Next →</button>':'<button type="button" class="btn sm" data-act="qfinish">Finish ✓</button>')+
     '<span class="spacer"></span>'+(reveal?ptRead(q):'')+(reveal?'<button type="button" class="btn sm ghost" data-act="ai-q" data-tip="Ask the AI tutor to go deeper on this question">✨ Explain more</button>':'')+'<span class="count">'+answered+' answered</span></div><p class="hint">Keys: <kbd>A</kbd>–<kbd>E</kbd> or <kbd>1</kbd>–<kbd>5</kbd> to answer · <kbd>→</kbd> next</p></section>';
@@ -1417,7 +1419,7 @@ function viewQuizResults(){
   h+='<div class="sec-h"><h2>Review every question</h2></div>';
   QZ.items.forEach(function(q,i){ var p=QZ.picks[i], ok=p===q.correct;
     h+='<section class="glass c-'+(q.subj||"all")+'" style="padding:18px;display:grid;gap:10px"><div class="row"><b>'+(ok?"✅":"❌")+' Q'+(i+1)+'</b><span class="diff '+q.difficulty+'">'+q.difficulty+'</span><span class="hint">'+esc(q.topic||"")+'</span></div><div class="q" style="font-size:1.02rem">'+md(q.stem).replace(/<p>&gt; (.*?)<\/p>/g,'<blockquote style="margin:0;padding:8px 12px;border-left:4px solid var(--c);border-radius:8px">$1</blockquote>')+'</div>'+
-      q.options.map(function(o,j){ var cls="opt"+(j===q.correct?" right":j===p?" wrong":""); return '<div class="'+cls+'"><span class="k">'+"ABCDE"[j]+'</span><span>'+inline(o)+'<div class="why">'+inline(q.why[j])+'</div></span></div>'; }).join("")+(p<0?'<p class="hint">Not answered.</p>':'')+'</section>'; });
+      q.options.map(function(o,j){ var cls="opt"+(j===q.correct?" right":j===p?" wrong":""); return '<div class="'+cls+'"><span class="k">'+"ABCDE"[j]+'</span><span>'+inline(o)+'<div class="why">'+inline(q.why[j])+'</div></span></div>'; }).join("")+whyNot(q,p)+(p<0?'<p class="hint">Not answered.</p>':'')+'</section>'; });
   app.innerHTML=h;
 }
 
